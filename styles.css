@@ -57,3 +57,6 @@ th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;font-siz
 
 /* Prominent audit type selector */
 .document-type-switch{display:flex;flex-direction:column;gap:8px;margin:14px 0 18px;padding:15px 17px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;max-width:460px}.document-type-switch label{font-size:12px;letter-spacing:.08em;color:#1d4ed8;font-weight:900}.document-type-switch select{width:100%;padding:13px 14px;border:2px solid #60a5fa;border-radius:10px;background:#fff;color:#172033;font-size:18px;font-weight:800;cursor:pointer;outline:none}.document-type-switch select:focus{border-color:#2563eb;box-shadow:0 0 0 3px #bfdbfe}
+
+/* OSI branding */
+.brand-header{display:flex;align-items:center;gap:22px}.osi-logo{width:220px;max-width:32vw;height:auto;object-fit:contain;background:#fff;border-radius:8px;padding:4px}.brand-copy{min-width:0}@media(max-width:650px){.brand-header{gap:12px;align-items:flex-start;flex-direction:column}.osi-logo{width:170px;max-width:70vw}}
