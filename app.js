@@ -1039,7 +1039,15 @@ function runAudit(){
     // special unit price of $3,333, overriding the standard Price List.
     const permianVortexDesander=/PERMIAN RESOURCES/.test(normalize(d.customer)) &&
       /ESP VORTEX DESANDER/.test(normalize(x.desc));
-    if(permianVortexDesander){
+    // REV021: OXY and Occidental Permian refer to the same customer pricing rule
+    // for Sand Lift Compact. This $5,500 special price overrides the standard Excel list.
+    const oxySandLiftCompact=/\\b(?:OXY|OCCIDENTAL PERMIAN)\\b/.test(normalize(d.customer)) &&
+      /SAND LIFT COMPACT/.test(normalize(x.desc));
+    if(oxySandLiftCompact){
+      if(Math.abs(Number(x.price)-5500)>0.01){
+        priceErrors.push(`${x.pn}: OXY / Occidental Permian Sand Lift Compact must be $5,500.00 per REV021; Sales Order ${money(x.price)}.`);
+      }
+    }else if(permianVortexDesander){
       if(Math.abs(Number(x.price)-3333)>0.01){
         priceErrors.push(`${x.pn}: ESP Vortex Desander para Permian Resources must be $3,333.00; Sales Order ${money(x.price)}.`);
       }
