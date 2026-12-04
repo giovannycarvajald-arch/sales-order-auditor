@@ -937,7 +937,7 @@ function runAudit(){
   const deliveryItems=d.items.filter(x=>/DELIVERY\s+CHARGE|AFTER\s+HOURS\s+DELIVERY|END\s+USER\s+DELIVERY/i.test(x.desc)||x.pn==="1004-0002-00");
   const hasEndUserItem=deliveryItems.some(x=>/END\s+USER\s+DELIVERY/i.test(x.desc)||x.pn==="1004-0002-00");
   const hasAfterHoursItem=deliveryItems.some(x=>/AFTER\s+HOURS\s+DELIVERY/i.test(x.desc));
-  // PICK UP CHARGE identifies an OSI/Field Services pickup service, which is billable.
+  // RUSH DELIVERY is a special expedited service: it may be charged at any hour/day and replaces the standard End User / After Hours delivery tariff.\n  const rushDeliveryItems=d.items.filter(x=>/RUSH\\s+DELIVERY/i.test(normalize(x.desc)));\n  // PICK UP CHARGE identifies an OSI/Field Services pickup service, which is billable.
   // This is distinct from PICKED UP FROM OSI in Notes, which means the customer
   // collected the tools themselves and no outbound Delivery Charge is required.
   const pickupChargeItems=d.items.filter(x=>
@@ -957,8 +957,7 @@ function runAudit(){
   let deliveryDetail="";
   let deliveryKind="";
 
-  // A customer pickup explicitly documented in Notes waives the outbound Delivery Charge.
-  // A PICK UP CHARGE remains a separate billable OSI pickup service.
+  // Rush Delivery overrides the standard delivery schedule and tariff, regardless of order time/day.\n  if(rushDeliveryItems.length){\n    delOK=true;\n    deliveryDetail="RUSH DELIVERY found: "+rushDeliveryItems.map(x=>x.pn+" "+x.desc+" ("+money(x.price)+" x "+x.qty+")").join(" | ")+". Rush Delivery is a special expedited service, valid at any time, and replaces the standard End User / After Hours Delivery Charge.";\n  }else if(pickedUpFromOSI && deliveryItems.length===0){\n  // A PICK UP CHARGE remains a separate billable OSI pickup service.
   if(pickedUpFromOSI && deliveryItems.length===0){
     delOK=true;
     deliveryDetail='Notes confirm "PICKED UP FROM OSI". No Delivery Charge is required because the customer picked up the order at OSI.';
