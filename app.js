@@ -1041,8 +1041,12 @@ function runAudit(){
       /ESP VORTEX DESANDER/.test(normalize(x.desc));
     // REV021: OXY and Occidental Permian refer to the same customer pricing rule
     // for Sand Lift Compact. This $5,500 special price overrides the standard Excel list.
-    const oxySandLiftCompact=/\\b(?:OXY|OCCIDENTAL PERMIAN)\\b/.test(normalize(d.customer)) &&
-      /SAND LIFT COMPACT/.test(normalize(x.desc));
+    const normalizedCustomer=normalize(d.customer||d.soldTo||"");
+    const normalizedDescription=normalize(x.desc||"");
+    const oxyCustomer=normalizedCustomer.includes("OXY") || normalizedCustomer.includes("OCCIDENTAL PERMIAN");
+    const isSandLiftCompact=normalizedDescription.includes("SAND LIFT COMPACT") ||
+      normalize(x.pn)==="719-0024-00";
+    const oxySandLiftCompact=oxyCustomer && isSandLiftCompact;
     if(oxySandLiftCompact){
       if(Math.abs(Number(x.price)-5500)>0.01){
         priceErrors.push(`${x.pn}: OXY / Occidental Permian Sand Lift Compact must be $5,500.00 per REV021; Sales Order ${money(x.price)}.`);
