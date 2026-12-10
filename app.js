@@ -819,8 +819,20 @@ function parseQuote(text){
  if(date){const [m,d,y]=date.split("/");setValue("deliveryDate",y+"-"+m.padStart(2,"0")+"-"+d.padStart(2,"0"));}
  setValue("deliveryTime","");setValue("deliveryText","");setValue("notes","");state.salesPerson=salesperson;
  setValue("subtotal",subtotal);setValue("tax",tax);setValue("total",total);
- const itemLines=[];const pnRx=/\b\d{2,4}-\d{4}-\d{2}(?:-\d{2})?\b/;
- for(let i=0;i<lines.length;i++){const m=lines[i].match(pnRx);if(!m)continue;const pn=m[0],rest=lines[i].slice(m.index+m[0].length);const priceRx=/(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s*\/EA\s+(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})/;let match=rest.match(priceRx),desc=rest;if(!match&&lines[i+1]){const combined=rest+" "+lines[i+1];match=combined.match(priceRx);if(match){desc=combined.slice(0,match.index);i++;}}if(!match)continue;desc=desc.replace(/\s+[A-E]\s*$/,"").trim().replace(/\s+/g," ");itemLines.push({pn,desc,qty:Number(match[1]),price:Number(match[2].replace(/,/g,"")),discount:Number(match[3]),amount:Number(match[4].replace(/,/g,""))});}
+ const itemLines=[];
+ const pnRx=/\b\d{2,4}-\d{4}-\d{2}(?:-\d{2})?\b/g;
+ const pnMatches=[...t.matchAll(pnRx)];
+ for(let i=0;i<pnMatches.length;i++){
+   const current=pnMatches[i], next=pnMatches[i+1];
+   let segment=t.slice(current.index+current[0].length,next?next.index:t.length).replace(/\s+/g," ").trim();
+   // Qty, Unit Price/EA, optional Disc%, and Extended. Blank discounts are valid.
+   const pricing=/\b(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s*\/EA\s*(?:(\d+(?:\.\d+)?)\s+)?([\d,]+\.\d{2})\s*$/i;
+   const match=segment.match(pricing);
+   if(!match)continue;
+   let desc=segment.slice(0,match.index).replace(/^\d+\s+/,"").trim();
+   desc=desc.replace(/\s+[A-E]\s*$/,"").replace(/\s+/g," ").trim();
+   itemLines.push({pn:current[0],desc,qty:Number(match[1]),price:Number(match[2].replace(/,/g,"")),discount:match[3]?Number(match[3]):0,amount:Number(match[4].replace(/,/g,""))});
+ }
  $("itemsBody").innerHTML="";state.items=[];itemLines.forEach(x=>addItem(x.pn,x.desc,x.qty,x.price,x.discount));
  setValue("notes",lines.filter(x=>/^ITEM\s+\d+:/i.test(x)).join(" | "));
  $("status").textContent="Quote PDF read: "+itemLines.length+" item(s) detected. Review the fields and run the audit."; $("status").className="status ok";
