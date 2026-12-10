@@ -838,13 +838,8 @@ function parseQuote(text){
    // If a percentage and extended amount follow /EA, capture both.
    const post=trailing.match(/^\s*(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})/);
    if(post){discount=Number(post[1]);amount=Number(post[2].replace(/,/g,""));}
-   else{
-     // Some PDF extractors place discount/extended before the PN. Infer the discount
-     // from the adjacent extended amount when it is available (e.g. 15,000 -> 11,250).
-     const prior=[...before.matchAll(/\b([\d,]+\.\d{2})\b/g)].map(m=>Number(m[1].replace(/,/g,"")));
-     const possible=prior.find(v=>v>0&&v<=qty*price);
-     if(possible!==undefined){amount=possible;discount=Math.max(0,Math.min(100,(1-possible/(qty*price))*100));}
-   }
+   // Blank Disc% cells mean 0%. Never infer discounts from values before this PN:
+   // those may be the previous line's Extended amount or this line's Rev column.
    let desc=after.slice(0,unitMatch.index).replace(/^\s*\d+\s+/,"").replace(/\s+/g," ").trim();
    desc=desc.replace(/\s+[A-E]\s*$/,"").trim();
    itemLines.push({pn:current[0],desc,qty,price,discount,amount});
