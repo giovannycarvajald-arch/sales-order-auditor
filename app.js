@@ -934,7 +934,7 @@ function runQuoteReview(){
   const errors=r.filter(x=>x.ok===false).length;
   $("resultBanner").className="result "+(errors?"bad":"ok");
   $("resultBanner").textContent=errors?("QUOTE REVIEW — "+errors+" error(s) identified"): "QUOTE REVIEW COMPLETE — "+r.filter(x=>x.kind==="warning").length+" review item(s); no blocking errors identified.";
-  $("results").innerHTML=r.map(x=>'<div class="audit-row"><div class="name">'+escapeHtml(x.name)+'</div><div>'+escapeHtml(x.detail)+'</div><div class="'+(x.ok?"pass":"fail")+'">'+(x.kind==="warning"?"REVIEW":x.ok?"OK":"ERROR")+'</div></div>').join("");
+  $("results").innerHTML=r.map(x=>'<div class="audit-row"><div class="name">'+escapeHtml(x.name)+'</div><div>'+escapeHtml(x.detail)+'</div><div class="'+(x.kind==="warning"?"obs":x.ok?"pass":"fail")+'">'+(x.kind==="warning"?"REVIEW":x.ok?"OK":"ERROR")+'</div></div>').join("");
   $("suggestions").innerHTML="";
 }
 function runAudit(){
