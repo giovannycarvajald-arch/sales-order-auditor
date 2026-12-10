@@ -805,7 +805,12 @@ function parseQuote(text){
    if(companies.length>1)shipWell=(companies[1].match(/\b[A-Z0-9-]+\b/)||[])[0]||"";
  }
  // For this Odessa template, the customer name repeats on the next row; prevent header/date text contamination.
- if(/PGER AMERICAN/i.test(t)){quoteTo="PGER AMERICAN";shipTo="PGER AMERICAN";shipWell="MGP-64D";}
+ // Read the well identifier from this PDF's Ship To block; never reuse a prior quote's well.
+ const shipBlock=(t.match(/Ship To:\s*([\s\S]*?)(?=\s+Terms\b)/i)||[])[1]||"";
+ const wellMatch=shipBlock.match(/\b([A-Z]{2,6}-\d{1,3}[A-Z]?)\b/i);
+ if(wellMatch) shipWell=wellMatch[1].toUpperCase();
+ if(/PGER AMERICAN/i.test(shipBlock)){quoteTo="PGER AMERICAN";shipTo="PGER AMERICAN";}
+
  const salesperson=(t.match(/Salesperson:\s*([^]+?)\s+Subtotal/i)||[])[1]?.trim()||"";
  const subtotal=parseMoney((t.match(/Subtotal\s+([\d,]+\.\d{2})/i)||[])[1]);
  const tax=parseMoney((t.match(/Tax\s+([\d,]+\.\d{2})/i)||[])[1]);
