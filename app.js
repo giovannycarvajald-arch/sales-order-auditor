@@ -824,14 +824,30 @@ function parseQuote(text){
  const pnMatches=[...t.matchAll(pnRx)];
  for(let i=0;i<pnMatches.length;i++){
    const current=pnMatches[i], next=pnMatches[i+1];
-   let segment=t.slice(current.index+current[0].length,next?next.index:t.length).replace(/\s+/g," ").trim();
-   // Qty, Unit Price/EA, optional Disc%, and Extended. Blank discounts are valid.
-   const pricing=/\b(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s*\/EA\s*(?:(\d+(?:\.\d+)?)\s+)?([\d,]+\.\d{2})\s*$/i;
-   const match=segment.match(pricing);
-   if(!match)continue;
-   let desc=segment.slice(0,match.index).replace(/^\d+\s+/,"").trim();
-   desc=desc.replace(/\s+[A-E]\s*$/,"").replace(/\s+/g," ").trim();
-   itemLines.push({pn:current[0],desc,qty:Number(match[1]),price:Number(match[2].replace(/,/g,"")),discount:match[3]?Number(match[3]):0,amount:Number(match[4].replace(/,/g,""))});
+   const before=t.slice(Math.max(0,current.index-90),current.index);
+   const after=t.slice(current.index+current[0].length,next?next.index:t.length);
+   const segment=(before+" "+after).replace(/\s+/g," ").trim();
+   // PDF text extraction can reorder the Disc% / Extended columns ahead of the PN.
+   // Find Qty + Unit Price independently; do not require the price block at segment end.
+   const unitMatch=after.match(/\b(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s*\/\s*EA\b/i);
+   if(!unitMatch)continue;
+   const qty=Number(unitMatch[1]),price=Number(unitMatch[2].replace(/,/g,""));
+   const trailing=after.slice(unitMatch.index+unitMatch[0].length);
+   const trailingNums=[...trailing.matchAll(/\b\d+(?:\.\d+)?\b/g)].map(m=>Number(m[0].replace(/,/g,"")));
+   let discount=0,amount=qty*price;
+   // If a percentage and extended amount follow /EA, capture both.
+   const post=trailing.match(/^\s*(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})/);
+   if(post){discount=Number(post[1]);amount=Number(post[2].replace(/,/g,""));}
+   else{
+     // Some PDF extractors place discount/extended before the PN. Infer the discount
+     // from the adjacent extended amount when it is available (e.g. 15,000 -> 11,250).
+     const prior=[...before.matchAll(/\b([\d,]+\.\d{2})\b/g)].map(m=>Number(m[1].replace(/,/g,"")));
+     const possible=prior.find(v=>v>0&&v<=qty*price);
+     if(possible!==undefined){amount=possible;discount=Math.max(0,Math.min(100,(1-possible/(qty*price))*100));}
+   }
+   let desc=after.slice(0,unitMatch.index).replace(/^\s*\d+\s+/,"").replace(/\s+/g," ").trim();
+   desc=desc.replace(/\s+[A-E]\s*$/,"").trim();
+   itemLines.push({pn:current[0],desc,qty,price,discount,amount});
  }
  $("itemsBody").innerHTML="";state.items=[];itemLines.forEach(x=>addItem(x.pn,x.desc,x.qty,x.price,x.discount));
  setValue("notes",lines.filter(x=>/^ITEM\s+\d+:/i.test(x)).join(" | "));
