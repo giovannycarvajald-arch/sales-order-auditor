@@ -63,6 +63,17 @@
       </div>
     </section>
 
+    <section class="card audit-launch-card">
+      <div class="audit-launch-header">
+        <div>
+          <h2>Run Audit</h2>
+          <p>Run the checks now. The approval status will appear here; full details remain in Audit Results below.</p>
+        </div>
+        <button id="auditBtn" class="primary audit-launch-button">✅ Run Audit</button>
+      </div>
+      <div id="resultBanner" class="result neutral" aria-live="polite">Analyze a document, review the extracted data, and run the audit.</div>
+    </section>
+
     <section class="card">
       <div class="section-title">
         <div>
@@ -115,9 +126,7 @@
           <h2>6. Audit Results</h2>
           <p>Deterministic rules + dynamic rules from the uploaded Procedure.</p>
         </div>
-        <button id="auditBtn" class="primary">✅ Run Audit</button>
       </div>
-      <div id="resultBanner" class="result neutral">Upload a Sales Order and run the audit.</div>
       <div id="results"></div>
       <div id="suggestions"></div>
     </section>
@@ -133,9 +142,9 @@
   </main>
 
   <footer>
-    V3.43 · Configuration Status · Procedure REV021 · No backend · No API key · Procedure, Price List and audit data stored locally.
+    V3.44 · Configuration Status · Procedure REV021 · No backend · No API key · Procedure, Price List and audit data stored locally.
   </footer>
 
-  <script src="app.js?v=3.43" type="module"></script>
+  <script src="app.js?v=3.44" type="module"></script>
 </body>
 </html>
