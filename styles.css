@@ -60,3 +60,11 @@ th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;font-siz
 
 /* OSI branding */
 .brand-header{display:flex;align-items:center;gap:22px}.osi-logo{width:220px;max-width:32vw;height:auto;object-fit:contain;background:#fff;border-radius:8px;padding:4px}.brand-copy{min-width:0}@media(max-width:650px){.brand-header{gap:12px;align-items:flex-start;flex-direction:column}.osi-logo{width:170px;max-width:70vw}}
+
+/* Early audit action and approval summary */
+.audit-launch-card{border:1px solid #bfdbfe;background:linear-gradient(180deg,#f8fbff 0%,#fff 100%)}
+.audit-launch-header{display:flex;align-items:center;justify-content:space-between;gap:18px}
+.audit-launch-header p{margin:5px 0 0;color:var(--muted);font-size:14px}
+.audit-launch-button{min-width:150px;white-space:nowrap}
+.audit-launch-card .result{margin-top:16px}
+@media(max-width:650px){.audit-launch-header{align-items:stretch;flex-direction:column}.audit-launch-button{width:100%}}
