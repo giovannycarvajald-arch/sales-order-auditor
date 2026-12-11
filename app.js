@@ -22,7 +22,12 @@ const RULES = {
   diamondbackAFE: true
 };
 
+function resetAuditSummary(message="Document changed. Analyze it and run the audit to see the current result."){
+  $("resultBanner").className="result neutral";
+  $("resultBanner").textContent=message;
+}
 $("pdfInput").addEventListener("change", e => {
+  resetAuditSummary();
   state.pdfFile = e.target.files[0] || null;
   $("fileName").textContent = state.pdfFile ? state.pdfFile.name : "No PDF selected";
   $("analyzeBtn").disabled = !state.pdfFile;
@@ -31,13 +36,14 @@ $("dropzone").addEventListener("dragover", e => { e.preventDefault(); $("dropzon
 $("dropzone").addEventListener("dragleave", () => $("dropzone").classList.remove("drag"));
 $("dropzone").addEventListener("drop", e => {
   e.preventDefault(); $("dropzone").classList.remove("drag");
+  resetAuditSummary();
   state.pdfFile = e.dataTransfer.files[0];
   if(state.pdfFile?.type === "application/pdf"){
     $("fileName").textContent = state.pdfFile.name; $("analyzeBtn").disabled = false;
   }
 });
 $("analyzeBtn").onclick = analyzePDF;
-$("documentType").addEventListener("change",()=>{ const q=$("documentType").value==="quote"; const labelFor=id=>$(id).closest("label"); $("soNumber").closest("label").childNodes[0].textContent=q?"Quote Number":"SO Number"; $("soldTo").closest("label").childNodes[0].textContent=q?"Quote To":"Sold To"; $("deliveryDate").closest("label").childNodes[0].textContent=q?"Quote Date":"Delivery Date"; $("deliveryTime").closest("label").childNodes[0].textContent=q?"Quote Expiration":"Delivery Time"; $("deliveryText").closest("label").childNodes[0].textContent=q?"Shipping":"Delivery Text"; ["contact","phone"].forEach(id=>{labelFor(id).style.display=q?"none":"";}); $("procedureHeading").textContent=q?"4. Quote Review":"4. Sales Order Procedure"; });
+$("documentType").addEventListener("change",()=>{ resetAuditSummary("Audit type changed. Analyze the document and run the audit again."); const q=$("documentType").value==="quote"; const labelFor=id=>$(id).closest("label"); $("soNumber").closest("label").childNodes[0].textContent=q?"Quote Number":"SO Number"; $("soldTo").closest("label").childNodes[0].textContent=q?"Quote To":"Sold To"; $("deliveryDate").closest("label").childNodes[0].textContent=q?"Quote Date":"Delivery Date"; $("deliveryTime").closest("label").childNodes[0].textContent=q?"Quote Expiration":"Delivery Time"; $("deliveryText").closest("label").childNodes[0].textContent=q?"Shipping":"Delivery Text"; ["contact","phone"].forEach(id=>{labelFor(id).style.display=q?"none":"";}); $("procedureHeading").textContent=q?"4. Quote Review":"4. Sales Order Procedure"; });
 $("documentType").dispatchEvent(new Event("change"));
 $("auditBtn").onclick = runAudit;
 $("addItemBtn").onclick = () => addItem();
@@ -849,6 +855,7 @@ function parseQuote(text){
  $("status").textContent="Quote PDF read: "+itemLines.length+" item(s) detected. Review the fields and run the audit."; $("status").className="status ok";
 }
 async function analyzePDF(){
+  resetAuditSummary("Document analyzed. Review the extracted data, then run the audit.");
   $("status").textContent="Reading PDF…"; $("status").className="status";
   try{ const text=await extractPDFText(state.pdfFile); if($("documentType")?.value==="quote") parseQuote(text); else parseSO(text); }
   catch(err){ $("status").textContent="Error reading PDF: "+err.message; $("status").className="status bad"; }
