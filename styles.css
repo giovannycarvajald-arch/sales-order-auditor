@@ -68,3 +68,7 @@ th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;font-siz
 .audit-launch-button{min-width:150px;white-space:nowrap}
 .audit-launch-card .result{margin-top:16px}
 @media(max-width:650px){.audit-launch-header{align-items:stretch;flex-direction:column}.audit-launch-button{width:100%}}
+
+/* Download locally stored source files */
+.asset-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.asset-download{white-space:nowrap}
