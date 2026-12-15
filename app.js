@@ -22,6 +22,51 @@ const RULES = {
   diamondbackAFE: true
 };
 
+const ASSET_DB_NAME="salesOrderAuditorAssets";
+function openAssetDB(){
+  return new Promise((resolve,reject)=>{
+    if(!("indexedDB" in window)){reject(new Error("IndexedDB is not available in this browser."));return;}
+    const req=indexedDB.open(ASSET_DB_NAME,1);
+    req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains("files"))req.result.createObjectStore("files");};
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("Could not open local file storage."));
+  });
+}
+async function saveOriginalAsset(kind,file){
+  const db=await openAssetDB();
+  await new Promise((resolve,reject)=>{
+    const tx=db.transaction("files","readwrite");tx.objectStore("files").put({blob:file,name:file.name,type:file.type||"application/octet-stream",savedAt:new Date().toISOString()},kind);
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("Could not save original file."));
+  });db.close();
+}
+async function getOriginalAsset(kind){
+  const db=await openAssetDB();const result=await new Promise((resolve,reject)=>{
+    const req=db.transaction("files","readonly").objectStore("files").get(kind);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error);
+  });db.close();return result;
+}
+function downloadBlob(blob,fileName){
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=fileName;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function downloadStoredAsset(kind){
+  try{
+    const original=await getOriginalAsset(kind);
+    if(original?.blob){downloadBlob(original.blob,original.name||kind);return;}
+  }catch(err){console.warn("Original file storage unavailable:",err);}
+  if(kind==="priceList"){
+    if(!state.priceList.size){alert("No Price List is currently loaded.");return;}
+    const rows=[["PartNumber","Pricing_UnitPrice0"],...Array.from(state.priceList.entries()).map(([pn,price])=>[pn,price])];
+    const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const meta=JSON.parse(localStorage.getItem("soPriceListMeta_v2")||"null");
+    const name=(meta?.fileName||"OSI_Price_List").replace(/\.(xlsx?|csv)$/i,"")+"_backup.csv";
+    downloadBlob(new Blob([csv],{type:"text/csv;charset=utf-8"}),name);
+    alert("The original Excel file was not saved by the earlier app version. A CSV backup of the loaded PN and prices has been downloaded.");
+    return;
+  }
+  if(!state.procedureRules){alert("No Procedure is currently loaded.");return;}
+  const meta=JSON.parse(localStorage.getItem("soaProcedureMeta_v2")||"null");
+  const name=(meta?.fileName||"Sales_Order_Procedure").replace(/\.pdf$/i,"")+"_rules_backup.json";
+  downloadBlob(new Blob([JSON.stringify(state.procedureRules,null,2)],{type:"application/json"}),name);
+  alert("The original PDF was not saved by the earlier app version. A JSON backup of the extracted Procedure rules has been downloaded. Keep the original PDF separately.");
+}
 function resetAuditSummary(message="Document changed. Analyze it and run the audit to see the current result."){
   $("resultBanner").className="result neutral";
   $("resultBanner").textContent=message;
@@ -49,6 +94,8 @@ $("auditBtn").onclick = runAudit;
 $("addItemBtn").onclick = () => addItem();
 $("xlsxInput").onchange = loadPriceList;
 $("procedureInput").onchange = loadProcedure;
+$("downloadPriceListBtn").onclick=()=>downloadStoredAsset("priceList");
+$("downloadProcedureBtn").onclick=()=>downloadStoredAsset("procedure");
 $("saveDraftBtn").onclick = saveDraft;
 $("loadDraftBtn").onclick = loadDraft;
 $("exportHistoryBtn").onclick = exportHistory;
@@ -560,6 +607,7 @@ function updateListPriceRow(e){
 }
 function loadPriceList(e){
   const file=e.target.files && e.target.files[0]; if(!file)return;
+  saveOriginalAsset("priceList",file).catch(err=>console.warn("Could not preserve original Price List:",err));
   const reader=new FileReader();
   reader.onload=ev=>{
     try{
@@ -748,6 +796,7 @@ async function loadProcedure(e){
     if(Number((rules.version.match(/\d+/)||[])[0]||0)<21)
       throw new Error("The app already requires REV021 or later. Upload Procedure REV021 or a newer revision.");
     state.procedureFile=file;
+    saveOriginalAsset("procedure",file).catch(err=>console.warn("Could not preserve original Procedure:",err));
     state.procedureRules=rules;
     localStorage.setItem("soaProcedureRules_v2",JSON.stringify(rules));
     localStorage.setItem("soaProcedureMeta_v2",JSON.stringify({fileName:file.name,loadedAt:rules.loadedAt,version:rules.version}));
