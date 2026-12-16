@@ -1131,7 +1131,18 @@ function runAudit(){
     const isSandLiftCompact=normalizedDescription.includes("SAND LIFT COMPACT") ||
       normalize(x.pn)==="719-0024-00";
     const oxySandLiftCompact=oxyCustomer && isSandLiftCompact;
-    if(oxySandLiftCompact){
+    // Procedure REV021 EXTRA INFO: "For Donovan's orders with Riley Permian or Devon,
+    // the Compact 350 Sand Lift will be for $5,500." This special price overrides Excel.
+    const rileyOrDevonCustomer=/\bDEVON(?: ENERGY)?\b/.test(normalizedCustomer) ||
+      /\bRILEY PERMIAN\b/.test(normalizedCustomer);
+    const isCompact350SandLift=normalizedDescription.includes("SAND LIFT 350 COMPACT") ||
+      normalizedDescription.includes("COMPACT 350 SAND LIFT");
+    const rileyDevonCompact350=rileyOrDevonCustomer && isCompact350SandLift;
+    if(rileyDevonCompact350){
+      if(Math.abs(Number(x.price)-5500)>0.01){
+        priceErrors.push(`${x.pn}: DEVON / RILEY PERMIAN Compact 350 Sand Lift must be $5,500.00 per Procedure REV021; Sales Order ${money(x.price)}.`);
+      }
+    }else if(oxySandLiftCompact){
       if(Math.abs(Number(x.price)-5500)>0.01){
         priceErrors.push(`${x.pn}: OXY / Occidental Permian Sand Lift Compact must be $5,500.00 per REV021; Sales Order ${money(x.price)}.`);
       }
