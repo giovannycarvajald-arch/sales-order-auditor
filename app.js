@@ -80,10 +80,36 @@ async function initCloud(){
     cloudUser=session?.user||null; updateAuthUI();
     supabase.auth.onAuthStateChange((_event,session)=>{
       cloudUser=session?.user||null; updateAuthUI();
-      if(cloudUser) loadSharedHistory();
+      if(cloudUser){ loadSharedHistory(); loadSharedConfigAssets(); }
     });
-    if(cloudUser) await loadSharedHistory();
+    if(cloudUser){ await loadSharedHistory(); await loadSharedConfigAssets(); }
   }catch(err){if($("authMessage"))$("authMessage").textContent="Shared history is not connected yet: "+err.message+" Local auditing remains available.";}
+}
+async function uploadSharedConfigAsset(kind,file){
+  if(!supabase||!cloudUser) return false;
+  const path=kind==="priceList"?"price-list.xlsx":"sales-order-procedure.pdf";
+  const {error}=await supabase.storage.from("shared-config").upload(path,file,{upsert:true,contentType:file.type||"application/octet-stream",cacheControl:"0"});
+  if(error) throw error;
+  const status=$(kind==="priceList"?"priceListStatus":"procedureStatus");
+  status.textContent += " · Shared version updated for all users.";
+  return true;
+}
+async function loadSharedConfigAssets(){
+  if(!supabase||!cloudUser)return;
+  for(const [kind,path,name] of [
+    ["priceList","price-list.xlsx","Shared_Price_List.xlsx"],
+    ["procedure","sales-order-procedure.pdf","Shared_Sales_Order_Procedure.pdf"]
+  ]){
+    try{
+      const {data,error}=await supabase.storage.from("shared-config").download(path);
+      if(error){ if(!/not found|object not found|404/i.test(error.message||"")) console.warn("Shared "+kind+" download:",error.message); continue; }
+      const file=new File([data],name,{type:kind==="priceList"?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf",lastModified:Date.now()});
+      if(kind==="priceList") loadPriceList({target:{files:[file]},shared:true});
+      else await loadProcedure({target:{files:[file]},shared:true});
+      const status=$(kind==="priceList"?"priceListStatus":"procedureStatus");
+      if(status) status.textContent += " · Loaded from shared storage.";
+    }catch(err){console.warn("Could not load shared "+kind+":",err);}
+  }
 }
 function updateAuthUI(){
   if(!$("authState"))return;
@@ -672,7 +698,7 @@ function loadPriceList(e){
   const file=e.target.files && e.target.files[0]; if(!file)return;
   saveOriginalAsset("priceList",file).catch(err=>console.warn("Could not preserve original Price List:",err));
   const reader=new FileReader();
-  reader.onload=ev=>{
+  reader.onload=async ev=>{
     try{
       const wb=XLSX.read(ev.target.result,{type:"array",raw:true});
       const sheetName=wb.SheetNames.find(n=>normalize(n)==="PN LIST");
@@ -700,6 +726,12 @@ function loadPriceList(e){
       $("priceListStatus").textContent=`🟢 Price List loaded: ${map.size.toLocaleString()} PN | Hoja: ${sheetName} | ${priceKey}`;
       $("priceListStatus").className="status ok";
       renderConfigurationStatus();
+      if(!e.shared && cloudUser){
+        try{await uploadSharedConfigAsset("priceList",file);}
+        catch(err){$("priceListStatus").textContent+=" · Shared upload failed: "+err.message;}
+      }else if(!e.shared && !cloudUser){
+        $("priceListStatus").textContent+=" · Sign in to share this file with other users.";
+      }
     }catch(err){ $("priceListStatus").textContent="❌ Unable to read the Excel file: "+err.message; $("priceListStatus").className="status bad"; renderConfigurationStatus(); }
   };
   reader.readAsArrayBuffer(file);
@@ -901,6 +933,12 @@ async function loadProcedure(e){
     $("procedureStatus").textContent=`🟢 Procedure loaded: ${file.name} | ${rules.version} | ${total} rules (${rules.taxable.length} taxable, ${rules.stamp.length} stamp, ${rules.discounts.length} discount, ${(rules.extraPricingRules||[]).length} special pricing) | XTO TAXABLE: ${xtoTax?"YES":"NO"} | XTO STAMP: ${xtoStamp?"YES":"NO"}`;
     $("procedureStatus").className="status ok";
     renderConfigurationStatus();
+    if(!e.shared && cloudUser){
+      try{await uploadSharedConfigAsset("procedure",file);}
+      catch(uploadErr){$("procedureStatus").textContent+=" · Shared upload failed: "+uploadErr.message;}
+    }else if(!e.shared && !cloudUser){
+      $("procedureStatus").textContent+=" · Sign in to share this file with other users.";
+    }
   }catch(err){
     state.procedureRules=null;
     $("procedureStatus").textContent="❌ Unable to read the Procedure: "+err.message;
