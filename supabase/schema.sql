@@ -89,7 +89,3 @@ create policy "Authenticated users can replace shared config files"
   using (bucket_id = 'shared-config')
   with check (bucket_id = 'shared-config');
 
-drop policy if exists "Authenticated users can delete shared config files" on storage.objects;
-create policy "Authenticated users can delete shared config files"
-  on storage.objects for delete to authenticated
-  using (bucket_id = 'shared-config');
