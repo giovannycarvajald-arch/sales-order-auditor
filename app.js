@@ -829,10 +829,10 @@ async function loadProcedure(e){
     state.procedureRules=rules;
     localStorage.setItem("soaProcedureRules_v2",JSON.stringify(rules));
     localStorage.setItem("soaProcedureMeta_v2",JSON.stringify({fileName:file.name,loadedAt:rules.loadedAt,version:rules.version}));
-    const total=rules.taxable.length+rules.stamp.length+rules.discounts.length;
+    const total=rules.taxable.length+rules.stamp.length+rules.discounts.length+(rules.extraPricingRules||[]).length;
     const xtoTax=rules.taxable.some(x=>/\bXTO\b/i.test(x));
     const xtoStamp=rules.stamp.some(x=>/\bXTO\b/i.test(x));
-    $("procedureStatus").textContent=`🟢 Procedure loaded: ${file.name} | ${rules.version} | ${total} rules (${rules.taxable.length} taxable, ${rules.stamp.length} stamp, ${rules.discounts.length} discount) | XTO TAXABLE: ${xtoTax?"YES":"NO"} | XTO STAMP: ${xtoStamp?"YES":"NO"}`;
+    $("procedureStatus").textContent=`🟢 Procedure loaded: ${file.name} | ${rules.version} | ${total} rules (${rules.taxable.length} taxable, ${rules.stamp.length} stamp, ${rules.discounts.length} discount, ${(rules.extraPricingRules||[]).length} special pricing) | XTO TAXABLE: ${xtoTax?"YES":"NO"} | XTO STAMP: ${xtoStamp?"YES":"NO"}`;
     $("procedureStatus").className="status ok";
     renderConfigurationStatus();
   }catch(err){
