@@ -1125,11 +1125,22 @@ function runAudit(){
   const hasTrigger=d.items.some(x=>x.pn==="1014-0142-00");
   // Notes references that require an Inspection Fee for consignment,
   // inventory and refurbishment-related orders.
-  const inspectionNoteKeywords=["FROM CONSIGNMENT","REFURBISHMENT","REFURBISH","COI","REFURB"];
+  const inspectionNoteKeywords=["FROM CONSIGNMENT","REFURBISHMENT","REFURBISH","REFURB"];
   const inspectionNoteMatches=inspectionNoteKeywords.filter(keyword=>{
     const keywordPattern=keyword.replace(/\s+/g,"\\s+");
     return new RegExp("\\b"+keywordPattern+"\\b").test(notesNormalized);
   });
+  // COI alone is not sufficient: an order may simply be returning old tools
+  // to COI. Inspection Fee applies when COI tools are being used/sent out to
+  // the customer, not when tools are being brought back to COI.
+  const coiMention=/\bCOI\b/.test(notesNormalized);
+  const coiReturnOnly=coiMention &&
+    /\b(BRING\s+BACK|RETURN|RETURNING|SEND\s+BACK|SHIP\s+BACK)\b/.test(notesNormalized) &&
+    /\b(OLD|USED|EXISTING)?\s*TOOLS?\b/.test(notesNormalized);
+  const coiOutboundToCustomer=coiMention &&
+    /\b(DELIVER|DELIVERY|SEND|SHIP|TAKE|PROVIDE|USE|USING)\b/.test(notesNormalized) &&
+    /\b(CUSTOMER|CLIENT|LOCATION|WELL|SITE)\b/.test(notesNormalized);
+  if(coiOutboundToCustomer && !coiReturnOnly) inspectionNoteMatches.push("COI tools for customer delivery");
   const inspectionNoteTrigger=inspectionNoteMatches.length>0;
   const hasInspection=d.items.some(x=>
     x.pn==="1004-0009-00" || /INSPECTION\s+FEE/.test(normalize(x.desc))
