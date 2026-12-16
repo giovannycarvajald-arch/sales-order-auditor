@@ -737,6 +737,7 @@ function parseProcedureLists(text,fileName=""){
   const revisionMatch=String(fileName).match(/REV\s*0*(\d+)/i)||n.match(/REV\s*0*(\d+)/i);
   const rev=revisionMatch?.[1]?String(Number(revisionMatch[1])):"21";
 
+  const extraPricingRules=parseExtraPricingRules(extraInfo);
   return {
     version:`REV ${rev}`,
     taxable:[...new Set(taxable)],
@@ -744,8 +745,36 @@ function parseProcedureLists(text,fileName=""){
     discounts:uniqueDiscounts,
     aliases,
     extraInfo,
+    extraPricingRules,
     loadedAt:new Date().toISOString()
   };
+}
+
+function parseExtraPricingRules(extraInfo){
+  // Convert explicit pricing instructions in EXTRA INFO into structured data.
+  // Example: "For Donovan's orders with Riley Permian or Devon, the Compact 350 Sand Lift will be for $5,500."
+  const text=String(extraInfo||"").replace(/[•\\r]/g," ").replace(/\\s+/g," ").trim();
+  const rules=[];
+  const add=(customers,product,price,salesperson,source)=>{
+    const amount=parseMoney(price);
+    if(amount==null || !product) return;
+    rules.push({type:"fixed_unit_price",customers:customers.map(cleanProcedureName).filter(Boolean),
+      salesperson:cleanProcedureName(salesperson||""),product:cleanProcedureName(product),price:amount,source:String(source||"").trim()});
+  };
+  const conditional=/FOR\\s+([A-Z][A-Z .'-]*?)'S\\s+ORDERS\\s+WITH\\s+(.+?),\\s+THE\\s+(.+?)\\s+WILL\\s+BE\\s+FOR\\s+\\$([\\d,]+(?:\\.\\d{1,2})?)/gi;
+  let m;
+  while((m=conditional.exec(text))) add(m[2].split(/\\s+OR\\s+|\\s*\\/\\s*/i),m[3],m[4],m[1],m[0]);
+  const direct=/([A-Z][A-Z0-9 &'./-]{2,}?):\\s*([A-Z0-9 &'./-]+?)\\s+FOR\\s+\\$([\\d,]+(?:\\.\\d{1,2})?)/gi;
+  while((m=direct.exec(text))) add(m[1].split(/\\s*(?:\\/|\\bAND\\b)\\s*/i),m[2],m[3],"",m[0]);
+  return rules.filter((rule,index,all)=>all.findIndex(x=>x.price===rule.price&&x.product===rule.product&&x.salesperson===rule.salesperson&&x.customers.join("|")===rule.customers.join("|"))===index);
+}
+function matchesExtraPricingRule(item,customer,salesperson,rule){
+  const c=normalize(customer),sp=normalize(salesperson);
+  if(rule.customers?.length&&!rule.customers.some(name=>procedureCustomerMatch(c,name))) return false;
+  if(rule.salesperson&&!sp.includes(normalize(rule.salesperson))) return false;
+  const tokens=normalize(rule.product).split(/\\s+/).filter(x=>x.length>2&&!["THE","FOR","WILL","BE","PRICE"].includes(x));
+  const desc=normalize(item.desc);
+  return tokens.length>0&&tokens.filter(token=>desc.includes(token)).length>=Math.max(1,Math.ceil(tokens.length*0.7));
 }
 
 function procedureCustomerMatch(customer, entry){
@@ -1131,16 +1160,12 @@ function runAudit(){
     const isSandLiftCompact=normalizedDescription.includes("SAND LIFT COMPACT") ||
       normalize(x.pn)==="719-0024-00";
     const oxySandLiftCompact=oxyCustomer && isSandLiftCompact;
-    // Procedure REV021 EXTRA INFO: "For Donovan's orders with Riley Permian or Devon,
-    // the Compact 350 Sand Lift will be for $5,500." This special price overrides Excel.
-    const rileyOrDevonCustomer=/\bDEVON(?: ENERGY)?\b/.test(normalizedCustomer) ||
-      /\bRILEY PERMIAN\b/.test(normalizedCustomer);
-    const isCompact350SandLift=normalizedDescription.includes("SAND LIFT 350 COMPACT") ||
-      normalizedDescription.includes("COMPACT 350 SAND LIFT");
-    const rileyDevonCompact350=rileyOrDevonCustomer && isCompact350SandLift;
-    if(rileyDevonCompact350){
-      if(Math.abs(Number(x.price)-5500)>0.01){
-        priceErrors.push(`${x.pn}: DEVON / RILEY PERMIAN Compact 350 Sand Lift must be $5,500.00 per Procedure REV021; Sales Order ${money(x.price)}.`);
+    // Apply fixed-price instructions extracted from the currently uploaded Procedure.
+    const dynamicPriceRule=(state.procedureRules?.extraPricingRules||[])
+      .find(rule=>matchesExtraPricingRule(x,d.customer||d.soldTo,d.salesPerson,rule));
+    if(dynamicPriceRule){
+      if(Math.abs(Number(x.price)-dynamicPriceRule.price)>0.01){
+        priceErrors.push(`${x.pn}: Procedure rule (${dynamicPriceRule.source}) requires ${money(dynamicPriceRule.price)}; Sales Order ${money(x.price)}.`);
       }
     }else if(oxySandLiftCompact){
       if(Math.abs(Number(x.price)-5500)>0.01){
@@ -1324,14 +1349,7 @@ function runAudit(){
       "REV021: verify that PMM has 6 screws, a 4,500 psi set pressure, and a tag showing the pressure and well name.","warning");
   }
 
-  if(/DONOVAN SANCHEZ/.test(normalize(d.salesPerson)) &&
-     /RILEY PERMIAN|DEVON/.test(normalize(d.customer)) &&
-     hasDesc(/COMPACT 350 SAND LIFT/)){
-    const bad=d.items.filter(x=>/COMPACT 350 SAND LIFT/.test(normalize(x.desc))&&Math.abs(x.price-5500)>0.01);
-    addResult(r,"Donovan — Compact 350 Sand Lift",bad.length===0,
-      bad.length?bad.map(x=>`${x.pn}: ${money(x.price)} vs. required $5,500.`).join(" | "):
-      "REV021: for Donovan with Riley Permian or Devon, Compact 350 Sand Lift must be priced at $5,500.");
-  }
+  // Procedure-driven fixed-price instructions are validated in Prices vs Excel.
 
   if(/OXY/.test(normalize(d.customer))){
     addResult(r,"OXY — well entity",true,
