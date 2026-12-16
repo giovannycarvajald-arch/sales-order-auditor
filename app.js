@@ -1191,7 +1191,7 @@ function runAudit(){
 
   addResult(r,"TAXES / STAMP / DISCOUNT / EXTRA INFO",true,"Initial review completed. Specific checks are listed below.");
   const duplicate=duplicateAuditRecord(d);
-  if(duplicate)addResult(r,"Duplicate Sales Order",false,"ERROR: Sales Order "+d.so+" already exists in shared/local audit history ("+duplicate.status+"). Check the previous order before approving this one.");
+  if(duplicate)addResult(r,"Previously Audited Sales Order",true,"NOTE: Sales Order "+d.so+" was already audited on "+new Date(duplicate.date).toLocaleString()+". This is an informational notice only; it does not affect approval status.","warning");
   const duplicateContent=findDuplicateOrderContent(d);
   if(duplicateContent)addResult(r,"Duplicate Order Content",false,"ERROR: This Sales Order has the same details and line items as previously audited SO "+duplicateContent.so+". Only the SO number is different. Verify whether this order was submitted twice.");
   const sold=customerKey(d.soldTo), ship=customerKey(d.shipTo);
