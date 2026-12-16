@@ -965,6 +965,30 @@ function getData(){
 function addResult(list,name,ok,detail,kind=""){
   list.push({name,ok,detail,kind});
 }
+function deliveryPadKey(well){
+  let value=normalize(well||"");
+  if(!value) return "";
+  // Treat sibling well suffixes (e.g. 1H / 2H, 01H / 02H) as the same pad.
+  value=value.replace(/\\b\\d{1,3}[A-Z]\\b$/,"").replace(/\\bWELL\\b/g,"").replace(/\\s+/g," ").trim();
+  return value;
+}
+function findPriorPadDelivery(d){
+  const pad=deliveryPadKey(d.shipToWell||d.soldToWell);
+  if(!pad||!d.date||!d.time) return null;
+  let history=[];
+  try{history=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");}catch(_){return null;}
+  const customer=customerKey(d.customer||d.soldTo);
+  const currentSO=normalize(d.so);
+  return history.find(entry=>
+    entry.hasDeliveryCharge===true &&
+    entry.deliveryCovered!==true &&
+    entry.padKey===pad &&
+    entry.deliveryDate===d.date &&
+    entry.deliveryTime===d.time &&
+    customerKey(entry.customer)===customer &&
+    normalize(entry.so)!==currentSO
+  )||null;
+}
 function deliveryExpected(d){
   const customer=customerKey(d.customer);
   const text=normalize(d.deliveryText);
@@ -1090,6 +1114,10 @@ function runAudit(){
     deliveryDetail=(normalize(d.shippingMethod)==="FIELD SERVICE"?"Shipping Method: FIELD SERVICE. ":"")+
       "PICK UP CHARGE found: "+pickupChargeItems.map(x=>x.pn+" "+x.desc+" ("+money(x.price)+" x "+x.qty+")").join(" | ")+
       ". No Delivery Charge was found. Verify whether the customer will pick up the tool at OSI after the repair.";
+  }else if(deliveryItems.length===0 && de.type!=="UNKNOWN" && de.type!=="NONE" && findPriorPadDelivery(d)){
+    const prior=findPriorPadDelivery(d);
+    delOK=true;
+    deliveryDetail="Delivery Charge covered by previously audited Sales Order "+prior.so+" for the same customer, pad, delivery date, and time. The shared trip is charged only once.";
   }else if(de.type==="UNKNOWN"){
     // Without date/time the schedule and applicable tariff cannot be verified.
     // If a pickup and outbound charge coexist, flag the missing validation.
@@ -1433,8 +1461,17 @@ function loadDraft(){
 }
 function saveHistory(d,errorCount,results,suggestions){
   const h=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
-  h.unshift({so:d.so,customer:d.customer,date:new Date().toISOString(),status:errorCount?"NOT APPROVED":"APPROVED",errors:errorCount});
-  localStorage.setItem("soAuditHistory",JSON.stringify(h.slice(0,100)));
+  const deliveryResult=results.find(x=>x.name==="Delivery Charge");
+  const deliveryItems=d.items.filter(x=>/DELIVERY\\s+CHARGE|AFTER\\s+HOURS\\s+DELIVERY|END\\s+USER\\s+DELIVERY|RUSH\\s+DELIVERY/i.test(x.desc)||["1004-0002-00","1004-0005-00","1004-0011-00"].includes(x.pn));
+  const padKey=deliveryPadKey(d.shipToWell||d.soldToWell);
+  h.unshift({
+    so:d.so,customer:d.customer,date:new Date().toISOString(),
+    status:errorCount?"NOT APPROVED":"APPROVED",errors:errorCount,
+    deliveryDate:d.date||"",deliveryTime:d.time||"",padKey,
+    hasDeliveryCharge:deliveryItems.length>0,
+    deliveryCovered:!!deliveryResult?.detail?.includes("covered by previously audited Sales Order")
+  });
+  localStorage.setItem("soAuditHistory",JSON.stringify(h.slice(0,300)));
   renderHistory();
 }
 function renderHistory(){
