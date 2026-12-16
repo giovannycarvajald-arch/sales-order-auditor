@@ -18,6 +18,7 @@ create table if not exists public.audit_records (
   has_delivery_charge boolean not null default false,
   delivery_charge_items jsonb not null default '[]'::jsonb,
   line_items jsonb not null default '[]'::jsonb,
+  document_snapshot jsonb,
   subtotal numeric(14,2),
   tax numeric(14,2),
   total numeric(14,2),
@@ -31,6 +32,9 @@ create table if not exists public.audit_records (
 create index if not exists audit_records_customer_idx on public.audit_records (lower(customer));
 create index if not exists audit_records_pad_delivery_idx on public.audit_records (lower(pad_key), delivery_date, delivery_time);
 create index if not exists audit_records_well_idx on public.audit_records (lower(ship_to_well));
+
+-- Additive migration for duplicate-content detection on existing projects.
+alter table public.audit_records add column if not exists document_snapshot jsonb;
 
 alter table public.audit_records enable row level security;
 
