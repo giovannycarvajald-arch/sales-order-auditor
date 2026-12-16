@@ -72,3 +72,5 @@ th,td{padding:9px;border-bottom:1px solid var(--border);text-align:left;font-siz
 /* Download locally stored source files */
 .asset-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .asset-download{white-space:nowrap}
+
+.auth-fields{display:grid;grid-template-columns:1fr 1fr auto auto;gap:12px;align-items:end}.auth-fields label{min-width:0}.auth-card{border-left:4px solid #2563eb}#authState{font-weight:800}#signOutBtn[hidden]{display:none}@media(max-width:760px){.auth-fields{grid-template-columns:1fr}}
