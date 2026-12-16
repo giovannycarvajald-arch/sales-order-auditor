@@ -771,7 +771,10 @@ function parseExtraPricingRules(extraInfo){
 function matchesExtraPricingRule(item,customer,salesperson,rule){
   const c=normalize(customer),sp=normalize(salesperson);
   if(rule.customers?.length&&!rule.customers.some(name=>procedureCustomerMatch(c,name))) return false;
-  if(rule.salesperson&&!sp.includes(normalize(rule.salesperson))) return false;
+  // If the Sales Order includes a salesperson, enforce the Procedure restriction.
+  // Some SO PDFs do not print a salesperson; in that case, still apply the explicit
+  // customer + product + fixed-price rule instead of silently falling back to Excel.
+  if(rule.salesperson && sp && !sp.includes(normalize(rule.salesperson))) return false;
   const tokens=normalize(rule.product).split(/\s+/).filter(x=>x.length>2&&!["THE","FOR","WILL","BE","PRICE"].includes(x));
   const desc=normalize(item.desc);
   return tokens.length>0&&tokens.filter(token=>desc.includes(token)).length>=Math.max(1,Math.ceil(tokens.length*0.7));
