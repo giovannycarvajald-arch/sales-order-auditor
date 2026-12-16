@@ -753,7 +753,7 @@ function parseProcedureLists(text,fileName=""){
 function parseExtraPricingRules(extraInfo){
   // Convert explicit pricing instructions in EXTRA INFO into structured data.
   // Example: "For Donovan's orders with Riley Permian or Devon, the Compact 350 Sand Lift will be for $5,500."
-  const text=String(extraInfo||"").replace(/[•\\r]/g," ").replace(/\\s+/g," ").trim();
+  const text=String(extraInfo||"").replace(/[•\r]/g," ").replace(/\s+/g," ").trim();
   const rules=[];
   const add=(customers,product,price,salesperson,source)=>{
     const amount=parseMoney(price);
@@ -761,18 +761,18 @@ function parseExtraPricingRules(extraInfo){
     rules.push({type:"fixed_unit_price",customers:customers.map(cleanProcedureName).filter(Boolean),
       salesperson:cleanProcedureName(salesperson||""),product:cleanProcedureName(product),price:amount,source:String(source||"").trim()});
   };
-  const conditional=/FOR\\s+([A-Z][A-Z .'-]*?)'S\\s+ORDERS\\s+WITH\\s+(.+?),\\s+THE\\s+(.+?)\\s+WILL\\s+BE\\s+FOR\\s+\\$([\\d,]+(?:\\.\\d{1,2})?)/gi;
+  const conditional=/FOR\s+([A-Z][A-Z .'-]*?)'S\s+ORDERS\s+WITH\s+(.+?),\s+THE\s+(.+?)\s+WILL\s+BE\s+FOR\s+\$([\d,]+(?:\.\d{1,2})?)/gi;
   let m;
-  while((m=conditional.exec(text))) add(m[2].split(/\\s+OR\\s+|\\s*\\/\\s*/i),m[3],m[4],m[1],m[0]);
-  const direct=/([A-Z][A-Z0-9 &'./-]{2,}?):\\s*([A-Z0-9 &'./-]+?)\\s+FOR\\s+\\$([\\d,]+(?:\\.\\d{1,2})?)/gi;
-  while((m=direct.exec(text))) add(m[1].split(/\\s*(?:\\/|\\bAND\\b)\\s*/i),m[2],m[3],"",m[0]);
+  while((m=conditional.exec(text))) add(m[2].split(/\s+OR\s+|\s*\/\s*/i),m[3],m[4],m[1],m[0]);
+  const direct=/([A-Z][A-Z0-9 &'./-]{2,}?):\s*([A-Z0-9 &'./-]+?)\s+FOR\s+\$([\d,]+(?:\.\d{1,2})?)/gi;
+  while((m=direct.exec(text))) add(m[1].split(/\s*(?:\/|\bAND\b)\s*/i),m[2],m[3],"",m[0]);
   return rules.filter((rule,index,all)=>all.findIndex(x=>x.price===rule.price&&x.product===rule.product&&x.salesperson===rule.salesperson&&x.customers.join("|")===rule.customers.join("|"))===index);
 }
 function matchesExtraPricingRule(item,customer,salesperson,rule){
   const c=normalize(customer),sp=normalize(salesperson);
   if(rule.customers?.length&&!rule.customers.some(name=>procedureCustomerMatch(c,name))) return false;
   if(rule.salesperson&&!sp.includes(normalize(rule.salesperson))) return false;
-  const tokens=normalize(rule.product).split(/\\s+/).filter(x=>x.length>2&&!["THE","FOR","WILL","BE","PRICE"].includes(x));
+  const tokens=normalize(rule.product).split(/\s+/).filter(x=>x.length>2&&!["THE","FOR","WILL","BE","PRICE"].includes(x));
   const desc=normalize(item.desc);
   return tokens.length>0&&tokens.filter(token=>desc.includes(token)).length>=Math.max(1,Math.ceil(tokens.length*0.7));
 }
