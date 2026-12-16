@@ -233,7 +233,7 @@ function extractShipWellDirect(){
       if(!companySeen){
         companySeen=true;
         // Sometimes PDF.js combines the company and well into one text row.
-        const combined=candidate.match(/^(?:APACHE|XTO ENERGY INC|PIONEER(?: NATURAL RESOURCES)?|OCCIDENTAL PERMIAN)\s+(.+\\d[^,]*)[,]?$/i);
+        const combined=candidate.match(/^(?:APACHE|XTO ENERGY INC|PIONEER(?: NATURAL RESOURCES)?|OCCIDENTAL PERMIAN)\s+(.+\d[^,]*)[,]?$/i);
         if(combined && looksLikeWell(combined[1])) return combined[1].trim();
         continue;
       }
@@ -969,7 +969,7 @@ function deliveryPadKey(well){
   let value=normalize(well||"");
   if(!value) return "";
   // Treat sibling well suffixes (e.g. 1H / 2H, 01H / 02H) as the same pad.
-  value=value.replace(/\\b\\d{1,3}[A-Z]\\b$/,"").replace(/\\bWELL\\b/g,"").replace(/\\s+/g," ").trim();
+  value=value.replace(/\b\d{1,3}[A-Z]\b$/,"").replace(/\bWELL\b/g,"").replace(/\s+/g," ").trim();
   return value;
 }
 function findPriorPadDelivery(d){
@@ -1036,7 +1036,7 @@ function runQuoteReview(){
   addResult(r,"Total",Math.abs(d.subtotal+d.tax-d.total)<=0.02,
     Math.abs(d.subtotal+d.tax-d.total)<=0.02 ? "Subtotal plus tax matches total." : "ERROR: subtotal plus tax does not match total.");
   const sold=normalize(d.soldTo), ship=normalize(d.shipTo);
-  const strip=s=>normalize(s).replace(/[.,&]/g," ").replace(/\\b(?:LLC|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LTD|LIMITED|LP|LLP|PLC)\\b/g," ").replace(/\\s+/g," ").trim();
+  const strip=s=>normalize(s).replace(/[.,&]/g," ").replace(/\b(?:LLC|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LTD|LIMITED|LP|LLP|PLC)\b/g," ").replace(/\s+/g," ").trim();
   addResult(r,"Quote To vs Ship To",!sold||!ship||strip(sold)===strip(ship),
     !sold||!ship||strip(sold)===strip(ship)?"Company names match or are not both present.":"ERROR: Quote To and Ship To appear to be different companies.");
   addResult(r,"Quote Expiration",true,d.date?"REVIEW: confirm quote expiration date/validity.":"REVIEW: expiration date not identified; confirm if required.","warning");
@@ -1155,8 +1155,8 @@ function runAudit(){
   // inventory and refurbishment-related orders.
   const inspectionNoteKeywords=["FROM CONSIGNMENT","REFURBISHMENT","REFURBISH","REFURB"];
   const inspectionNoteMatches=inspectionNoteKeywords.filter(keyword=>{
-    const keywordPattern=keyword.replace(/\s+/g,"\\s+");
-    return new RegExp("\\b"+keywordPattern+"\\b").test(notesNormalized);
+    const keywordPattern=keyword.replace(/\s+/g,"\s+");
+    return new RegExp("\b"+keywordPattern+"\b").test(notesNormalized);
   });
   // COI alone is not sufficient: an order may simply be returning old tools
   // to COI. Inspection Fee applies when COI tools are being used/sent out to
@@ -1462,7 +1462,7 @@ function loadDraft(){
 function saveHistory(d,errorCount,results,suggestions){
   const h=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
   const deliveryResult=results.find(x=>x.name==="Delivery Charge");
-  const deliveryItems=d.items.filter(x=>/DELIVERY\\s+CHARGE|AFTER\\s+HOURS\\s+DELIVERY|END\\s+USER\\s+DELIVERY|RUSH\\s+DELIVERY/i.test(x.desc)||["1004-0002-00","1004-0005-00","1004-0011-00"].includes(x.pn));
+  const deliveryItems=d.items.filter(x=>/DELIVERY\s+CHARGE|AFTER\s+HOURS\s+DELIVERY|END\s+USER\s+DELIVERY|RUSH\s+DELIVERY/i.test(x.desc)||["1004-0002-00","1004-0005-00","1004-0011-00"].includes(x.pn));
   const padKey=deliveryPadKey(d.shipToWell||d.soldToWell);
   h.unshift({
     so:d.so,customer:d.customer,date:new Date().toISOString(),
