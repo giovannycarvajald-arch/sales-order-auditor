@@ -1526,6 +1526,7 @@ function loadDraft(){
   }
 }
 function saveHistory(d,errorCount,results,suggestions){
+  const alreadyRecorded=!!duplicateAuditRecord(d);
   const h=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
   const deliveryResult=results.find(x=>x.name==="Delivery Charge");
   const deliveryItems=d.items.filter(x=>/DELIVERY\s+CHARGE|AFTER\s+HOURS\s+DELIVERY|END\s+USER\s+DELIVERY|RUSH\s+DELIVERY/i.test(x.desc)||["1004-0002-00","1004-0005-00","1004-0011-00"].includes(x.pn));
@@ -1548,7 +1549,7 @@ function saveHistory(d,errorCount,results,suggestions){
   });
   localStorage.setItem("soAuditHistory",JSON.stringify(h.slice(0,300)));
   renderHistory();
-  if(!duplicateAuditRecord(d)) saveSharedAudit(d,errorCount).catch(err=>{$("authMessage").textContent="Shared upload failed: "+err.message;});
+  if(!alreadyRecorded) saveSharedAudit(d,errorCount).catch(err=>{$("authMessage").textContent="Shared upload failed: "+err.message;});
 }
 function renderHistory(){
   const h=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
