@@ -131,7 +131,7 @@ async function loadSharedHistory(){
   if(!supabase||!cloudUser)return;
   const {data,error}=await supabase.from("audit_records").select("*").order("created_at",{ascending:false}).limit(500);
   if(error){$("authMessage").textContent="Shared history could not be loaded: "+error.message;return;}
-  const remote=(data||[]).map(x=>({so:x.document_number,customer:x.customer,date:x.created_at,status:x.audit_status,errors:x.error_count,deliveryDate:x.delivery_date||"",deliveryTime:x.delivery_time||"",padKey:x.pad_key||"",hasDeliveryCharge:!!x.has_delivery_charge,deliveryCovered:false,documentType:x.document_type}));
+  const remote=(data||[]).map(x=>({so:x.document_number,customer:x.customer,date:x.created_at,status:x.audit_status,errors:x.error_count,deliveryDate:x.delivery_date||"",deliveryTime:x.delivery_time||"",padKey:x.pad_key||"",hasDeliveryCharge:!!x.has_delivery_charge,deliveryCovered:false,documentType:x.document_type,documentSnapshot:x.document_snapshot||null}));
   const local=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
   const merged=[...remote,...local.filter(x=>!remote.some(y=>normalize(y.so)===normalize(x.so)&&(y.documentType||"so")===(x.documentType||"so")))];
   localStorage.setItem("soAuditHistory",JSON.stringify(merged.slice(0,700)));renderHistory();
@@ -142,11 +142,37 @@ function duplicateAuditRecord(d){
   if(!number)return null;
   return (JSON.parse(localStorage.getItem("soAuditHistory")||"[]")).find(x=>(x.documentType||"so")===type&&normalize(x.so)===number)||null;
 }
+function buildDocumentSnapshot(d){
+  const cleanText=value=>normalize(value);
+  const items=(d.items||[]).map(x=>({
+    pn:cleanText(x.pn),desc:cleanText(x.desc),qty:Number(x.qty||0),
+    price:Number(Number(x.price||0).toFixed(2)),discount:Number(Number(x.discount||0).toFixed(3))
+  })).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  return {
+    customer:cleanText(d.customer),soldTo:cleanText(d.soldTo),shipTo:cleanText(d.shipTo),
+    soldToWell:cleanText(d.soldToWell),shipToWell:cleanText(d.shipToWell),
+    contact:cleanText(d.contact),phone:cleanText(d.phone),date:String(d.date||""),
+    time:String(d.time||""),deliveryText:cleanText(d.deliveryText),
+    shippingMethod:cleanText(d.shippingMethod),salesPerson:cleanText(d.salesPerson),
+    notes:cleanText(d.notes),subtotal:Number(Number(d.subtotal||0).toFixed(2)),
+    tax:Number(Number(d.tax||0).toFixed(2)),total:Number(Number(d.total||0).toFixed(2)),items
+  };
+}
+function findDuplicateOrderContent(d){
+  if($("documentType").value==="quote")return null;
+  const snapshot=JSON.stringify(buildDocumentSnapshot(d));
+  return (JSON.parse(localStorage.getItem("soAuditHistory")||"[]")).find(x=>
+    (x.documentType||"so")==="so" &&
+    normalize(x.so)!==normalize(d.so) &&
+    x.documentSnapshot &&
+    JSON.stringify(x.documentSnapshot)===snapshot
+  )||null;
+}
 async function saveSharedAudit(d,errorCount){
   if(!supabase||!cloudUser)return;
   const type=$("documentType").value==="quote"?"quote":"so";
   const deliveryItems=d.items.filter(x=>/DELIVERY\\s+CHARGE|AFTER\\s+HOURS\\s+DELIVERY|END\\s+USER\\s+DELIVERY|RUSH\\s+DELIVERY/i.test(x.desc)||["1004-0002-00","1004-0005-00","1004-0011-00"].includes(x.pn));
-  const payload={document_type:type,document_number:String(d.so||"").trim(),customer:d.customer||"",salesperson:d.salesPerson||"",sold_to:d.soldTo||"",ship_to:d.shipTo||"",sold_to_well:d.soldToWell||"",ship_to_well:d.shipToWell||"",pad_key:deliveryPadKey(d.shipToWell||d.soldToWell)||"",delivery_date:type==="so"?(d.date||null):null,delivery_time:type==="so"?(d.time||null):null,has_delivery_charge:deliveryItems.length>0,delivery_charge_items:deliveryItems,line_items:d.items,subtotal:d.subtotal,tax:d.tax,total:d.total,audit_status:errorCount?"NOT APPROVED":"APPROVED",error_count:errorCount,audited_by:cloudUser.id};
+  const payload={document_type:type,document_number:String(d.so||"").trim(),customer:d.customer||"",salesperson:d.salesPerson||"",sold_to:d.soldTo||"",ship_to:d.shipTo||"",sold_to_well:d.soldToWell||"",ship_to_well:d.shipToWell||"",pad_key:deliveryPadKey(d.shipToWell||d.soldToWell)||"",delivery_date:type==="so"?(d.date||null):null,delivery_time:type==="so"?(d.time||null):null,has_delivery_charge:deliveryItems.length>0,delivery_charge_items:deliveryItems,line_items:d.items,document_snapshot:buildDocumentSnapshot(d),subtotal:d.subtotal,tax:d.tax,total:d.total,audit_status:errorCount?"NOT APPROVED":"APPROVED",error_count:errorCount,audited_by:cloudUser.id};
   if(!payload.document_number)return;
   const {error}=await supabase.from("audit_records").insert(payload);
   if(error){$("authMessage").textContent=error.code==="23505"?"Duplicate document number: already exists in shared history.":"Shared upload failed: "+error.message;return;}
@@ -1162,6 +1188,8 @@ function runAudit(){
   addResult(r,"TAXES / STAMP / DISCOUNT / EXTRA INFO",true,"Initial review completed. Specific checks are listed below.");
   const duplicate=duplicateAuditRecord(d);
   if(duplicate)addResult(r,"Duplicate Sales Order",false,"ERROR: Sales Order "+d.so+" already exists in shared/local audit history ("+duplicate.status+"). Check the previous order before approving this one.");
+  const duplicateContent=findDuplicateOrderContent(d);
+  if(duplicateContent)addResult(r,"Duplicate Order Content",false,"ERROR: This Sales Order has the same details and line items as previously audited SO "+duplicateContent.so+". Only the SO number is different. Verify whether this order was submitted twice.");
   const sold=customerKey(d.soldTo), ship=customerKey(d.shipTo);
   // Sold To vs Ship To: ignore common legal suffixes and punctuation for this comparison only.
   const companyComparisonKey=s=>normalize(s)
@@ -1584,6 +1612,7 @@ function saveHistory(d,errorCount,results,suggestions){
     deliveryDate:d.date||"",deliveryTime:d.time||"",padKey,
     hasDeliveryCharge:deliveryItems.length>0,
     deliveryCovered:!!deliveryResult?.detail?.includes("covered by previously audited Sales Order"),
+    documentSnapshot:buildDocumentSnapshot(d),
     documentType
   });
   localStorage.setItem("soAuditHistory",JSON.stringify(h.slice(0,300)));
