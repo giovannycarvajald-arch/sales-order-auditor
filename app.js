@@ -131,7 +131,7 @@ async function loadSharedHistory(){
   if(!supabase||!cloudUser)return;
   const {data,error}=await supabase.from("audit_records").select("*").order("created_at",{ascending:false}).limit(500);
   if(error){$("authMessage").textContent="Shared history could not be loaded: "+error.message;return;}
-  const remote=(data||[]).map(x=>({so:x.document_number,customer:x.customer,date:x.created_at,status:x.audit_status,errors:x.error_count,deliveryDate:x.delivery_date||"",deliveryTime:x.delivery_time||"",padKey:x.pad_key||"",hasDeliveryCharge:!!x.has_delivery_charge,deliveryCovered:false,documentType:x.document_type,documentSnapshot:x.document_snapshot||null}));
+  const remote=(data||[]).map(x=>({so:x.document_number,customer:x.customer,date:x.created_at,status:x.audit_status,errors:x.error_count,deliveryDate:x.delivery_date||"",deliveryTime:x.delivery_time||"",padKey:x.pad_key||"",soldToWell:x.sold_to_well||"",shipToWell:x.ship_to_well||"",hasDeliveryCharge:!!x.has_delivery_charge,deliveryCovered:false,documentType:x.document_type,documentSnapshot:x.document_snapshot||null}));
   const local=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
   const merged=[...remote,...local.filter(x=>!remote.some(y=>normalize(y.so)===normalize(x.so)&&(y.documentType||"so")===(x.documentType||"so")))];
   localStorage.setItem("soAuditHistory",JSON.stringify(merged.slice(0,700)));renderHistory();
@@ -1094,8 +1094,10 @@ function addResult(list,name,ok,detail,kind=""){
 function deliveryPadKey(well){
   let value=normalize(well||"");
   if(!value) return "";
-  // Treat sibling well suffixes (e.g. 1H / 2H, 01H / 02H) as the same pad.
-  value=value.replace(/\b\d{1,3}[A-Z]\b$/,"").replace(/\bWELL\b/g,"").replace(/\s+/g," ").trim();
+  // Treat sibling well identifiers such as 1H / 2H / 3H as one pad.
+  // Keep the shared pad name (e.g. BIG EDDY UNIT DI31 WEST 10-7).
+  value=value.replace(/\s+\d{1,3}[A-Z]$/,"");
+  value=value.replace(/\bWELL\b/g,"").replace(/[,.]+$/g,"").replace(/\s+/g," ").trim();
   return value;
 }
 function findPriorPadDelivery(d){
@@ -1105,15 +1107,17 @@ function findPriorPadDelivery(d){
   try{history=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");}catch(_){return null;}
   const customer=customerKey(d.customer||d.soldTo);
   const currentSO=normalize(d.so);
-  return history.find(entry=>
-    entry.hasDeliveryCharge===true &&
-    entry.deliveryCovered!==true &&
-    entry.padKey===pad &&
-    entry.deliveryDate===d.date &&
-    entry.deliveryTime===d.time &&
-    customerKey(entry.customer)===customer &&
-    normalize(entry.so)!==currentSO
-  )||null;
+  const matches=entry=>{
+    const entryPad=deliveryPadKey(entry.shipToWell||entry.soldToWell||entry.padKey||"");
+    return entry.hasDeliveryCharge===true &&
+      entry.deliveryCovered!==true &&
+      (entryPad===pad || entry.padKey===pad) &&
+      entry.deliveryDate===d.date &&
+      entry.deliveryTime===d.time &&
+      customerKey(entry.customer)===customer &&
+      normalize(entry.so)!==currentSO;
+  };
+  return history.find(matches)||null;
 }
 function deliveryExpected(d){
   const customer=customerKey(d.customer);
@@ -1613,6 +1617,7 @@ function saveHistory(d,errorCount,results,suggestions){
     hasDeliveryCharge:deliveryItems.length>0,
     deliveryCovered:!!deliveryResult?.detail?.includes("covered by previously audited Sales Order"),
     documentSnapshot:buildDocumentSnapshot(d),
+    soldToWell:d.soldToWell||"",shipToWell:d.shipToWell||"",
     documentType
   });
   localStorage.setItem("soAuditHistory",JSON.stringify(h.slice(0,300)));
