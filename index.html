@@ -17,7 +17,7 @@
       <p>Odessa Separator Inc. · Local auditing based on Procedure rules</p>
       </div>
     </div>
-    <div class="privacy-badge">🔒 Local data</div>
+    <div class="privacy-badge">🔒 Private audit · Shared reference files</div>
   </header>
 
   <main class="container">
@@ -107,19 +107,19 @@
       <div class="section-title">
         <div>
           <h2 id="procedureHeading">4. Sales Order Procedure</h2>
-          <p>Upload the current Procedure PDF. The app automatically extracts the TAXABLE, STAMP, and DISCOUNT lists from the section on page 17 and stores them locally.</p>
+          <p>Upload the current Procedure PDF. The app extracts the TAXABLE, STAMP, and DISCOUNT rules. Signed-in users can replace the shared version for everyone.</p>
         </div>
         <label class="file-button">📘 Upload Procedure<input id="procedureInput" type="file" accept="application/pdf"></label>
       </div>
       <div class="asset-actions"><div id="procedureStatus" class="status"></div><button id="downloadProcedureBtn" class="secondary asset-download">⬇ Download Procedure</button></div>
-      <div class="small" style="margin-top:8px;">The latest uploaded version is saved in this browser and can be replaced by uploading a new Procedure.</div>
+      <div class="small" style="margin-top:8px;">The shared Procedure is available to all signed-in users. Any signed-in user can replace it.</div>
     </section>
 
     <section class="card">
       <div class="section-title">
         <div>
           <h2>5. Price List</h2>
-          <p>Upload the OSI Excel file. It is stored only in this browser.</p>
+          <p>Upload the OSI Excel file. Any signed-in user can replace the shared Price List for everyone.</p>
         </div>
         <label class="file-button">📊 Upload Excel<input id="xlsxInput" type="file" accept=".xlsx,.xls,.csv"></label>
       </div>
@@ -148,9 +148,9 @@
   </main>
 
   <footer>
-    V3.46 · Shared audit history · Supabase authentication · Local Price List and Procedure files.
+    V3.47 · Shared audit history · Supabase authentication · Shared Price List and Procedure.
   </footer>
 
-  <script src="app.js?v=3.45" type="module"></script>
+  <script src="app.js?v=3.47" type="module"></script>
 </body>
 </html>
