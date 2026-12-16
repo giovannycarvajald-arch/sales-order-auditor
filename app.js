@@ -1106,6 +1106,8 @@ function runQuoteReview(){
   addResult(r,"Shipping",true,"REVIEW: confirm shipping method, cost, and conditions.","warning");
   addResult(r,"Chemical Information",true,"REVIEW: confirm chemical notes or special requirements when applicable.","warning");
   addResult(r,"Required Information",true,"REVIEW: manually confirm required quote fields and information.","warning");
+  const duplicate=duplicateAuditRecord(d);
+  if(duplicate)addResult(r,"Duplicate Quote",false,"ERROR: Quote "+d.so+" already exists in shared/local audit history ("+duplicate.status+"). Verify whether this is a duplicate before proceeding.");
   const errors=r.filter(x=>x.ok===false).length;
   $("resultBanner").className="result "+(errors?"bad":"ok");
   $("resultBanner").textContent=errors?("QUOTE REVIEW — "+errors+" error(s) identified"): "QUOTE REVIEW COMPLETE — "+r.filter(x=>x.kind==="warning").length+" review item(s); no blocking errors identified.";
@@ -1119,6 +1121,8 @@ function runAudit(){
   const notesNormalized=normalize(d.notes);
 
   addResult(r,"TAXES / STAMP / DISCOUNT / EXTRA INFO",true,"Initial review completed. Specific checks are listed below.");
+  const duplicate=duplicateAuditRecord(d);
+  if(duplicate)addResult(r,"Duplicate Sales Order",false,"ERROR: Sales Order "+d.so+" already exists in shared/local audit history ("+duplicate.status+"). Check the previous order before approving this one.");
   const sold=customerKey(d.soldTo), ship=customerKey(d.shipTo);
   // Sold To vs Ship To: ignore common legal suffixes and punctuation for this comparison only.
   const companyComparisonKey=s=>normalize(s)
@@ -1533,8 +1537,18 @@ function saveHistory(d,errorCount,results,suggestions){
     hasDeliveryCharge:deliveryItems.length>0,
     deliveryCovered:!!deliveryResult?.detail?.includes("covered by previously audited Sales Order")
   });
+  const documentType=$("documentType").value==="quote"?"quote":"so";
+  h.unshift({
+    so:d.so,customer:d.customer,date:new Date().toISOString(),
+    status:errorCount?"NOT APPROVED":"APPROVED",errors:errorCount,
+    deliveryDate:d.date||"",deliveryTime:d.time||"",padKey,
+    hasDeliveryCharge:deliveryItems.length>0,
+    deliveryCovered:!!deliveryResult?.detail?.includes("covered by previously audited Sales Order"),
+    documentType
+  });
   localStorage.setItem("soAuditHistory",JSON.stringify(h.slice(0,300)));
   renderHistory();
+  if(!duplicateAuditRecord(d)) saveSharedAudit(d,errorCount).catch(err=>{$("authMessage").textContent="Shared upload failed: "+err.message;});
 }
 function renderHistory(){
   const h=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
