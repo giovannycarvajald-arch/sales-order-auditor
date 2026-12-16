@@ -463,6 +463,7 @@ function parseSO(text){
   setValue("shipToWell",shipToWell);
   setValue("phone",phone);
   setValue("contact",contact);
+  setValue("salesPerson",state.salesPerson);
 
   if(date){
     const [m,d,y]=date.split(/[\/\-]/);
