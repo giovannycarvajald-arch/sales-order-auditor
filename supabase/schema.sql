@@ -51,3 +51,45 @@ create policy "Authenticated users can update audit records"
   with check (true);
 
 grant select, insert, update on public.audit_records to authenticated;
+
+
+-- Shared configuration documents: any authenticated user may read or replace them.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'shared-config',
+  'shared-config',
+  false,
+  52428800,
+  array[
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel',
+    'text/csv',
+    'application/pdf',
+    'application/octet-stream'
+  ]
+)
+on conflict (id) do update set
+  public = false,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "Authenticated users can read shared config files" on storage.objects;
+create policy "Authenticated users can read shared config files"
+  on storage.objects for select to authenticated
+  using (bucket_id = 'shared-config');
+
+drop policy if exists "Authenticated users can upload shared config files" on storage.objects;
+create policy "Authenticated users can upload shared config files"
+  on storage.objects for insert to authenticated
+  with check (bucket_id = 'shared-config');
+
+drop policy if exists "Authenticated users can replace shared config files" on storage.objects;
+create policy "Authenticated users can replace shared config files"
+  on storage.objects for update to authenticated
+  using (bucket_id = 'shared-config')
+  with check (bucket_id = 'shared-config');
+
+drop policy if exists "Authenticated users can delete shared config files" on storage.objects;
+create policy "Authenticated users can delete shared config files"
+  on storage.objects for delete to authenticated
+  using (bucket_id = 'shared-config');
