@@ -1,4 +1,5 @@
 import * as pdfjsLib from "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc =
   "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
@@ -71,6 +72,8 @@ function resetAuditSummary(message="Document changed. Analyze it and run the aud
   $("resultBanner").className="result neutral";
   $("resultBanner").textContent=message;
 }
+$("signInBtn").onclick=signInCloud;
+$("signOutBtn").onclick=signOutCloud;
 $("pdfInput").addEventListener("change", e => {
   resetAuditSummary();
   state.pdfFile = e.target.files[0] || null;
@@ -1484,3 +1487,4 @@ function exportHistory(){
 }
 
 restorePriceList(); restoreProcedure(); renderHistory();
+initCloud();
