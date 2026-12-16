@@ -68,6 +68,65 @@ async function downloadStoredAsset(kind){
   downloadBlob(new Blob([JSON.stringify(state.procedureRules,null,2)],{type:"application/json"}),name);
   alert("The original PDF was not saved by the earlier app version. A JSON backup of the extracted Procedure rules has been downloaded. Keep the original PDF separately.");
 }
+let supabase=null, cloudUser=null;
+async function initCloud(){
+  try{
+    const response=await fetch("/api/config",{cache:"no-store"});
+    if(!response.ok) throw new Error("Vercel configuration endpoint is unavailable.");
+    const config=await response.json();
+    if(!config.supabaseUrl||!config.supabaseAnonKey) throw new Error("Supabase environment variables are not configured in Vercel.");
+    supabase=createClient(config.supabaseUrl,config.supabaseAnonKey);
+    const {data:{session}}=await supabase.auth.getSession();
+    cloudUser=session?.user||null; updateAuthUI();
+    supabase.auth.onAuthStateChange((_event,session)=>{
+      cloudUser=session?.user||null; updateAuthUI();
+      if(cloudUser) loadSharedHistory();
+    });
+    if(cloudUser) await loadSharedHistory();
+  }catch(err){if($("authMessage"))$("authMessage").textContent="Shared history is not connected yet: "+err.message+" Local auditing remains available.";}
+}
+function updateAuthUI(){
+  if(!$("authState"))return;
+  $("authState").textContent=cloudUser?"Signed in: "+cloudUser.email:"Not signed in";
+  $("signInBtn").hidden=!!cloudUser;$("signOutBtn").hidden=!cloudUser;
+  $("authMessage").textContent=cloudUser?"Shared history connected. Audits can be saved and checked across authorized users.":"Sign in to enable shared history and duplicate detection. Local auditing remains available.";
+}
+async function signInCloud(){
+  if(!supabase){$("authMessage").textContent="Cloud connection is not ready. Refresh and try again.";return;}
+  const email=$("authEmail").value.trim(),password=$("authPassword").value;
+  if(!email||!password){$("authMessage").textContent="Enter your company email and password.";return;}
+  $("signInBtn").disabled=true;
+  try{const {error}=await supabase.auth.signInWithPassword({email,password});if(error)throw error;$("authPassword").value="";await loadSharedHistory();}
+  catch(err){$("authMessage").textContent="Sign-in failed: "+err.message;}
+  finally{$("signInBtn").disabled=false;}
+}
+async function signOutCloud(){if(!supabase)return;const {error}=await supabase.auth.signOut();if(error){$("authMessage").textContent=error.message;return;}cloudUser=null;updateAuthUI();}
+async function loadSharedHistory(){
+  if(!supabase||!cloudUser)return;
+  const {data,error}=await supabase.from("audit_records").select("*").order("created_at",{ascending:false}).limit(500);
+  if(error){$("authMessage").textContent="Shared history could not be loaded: "+error.message;return;}
+  const remote=(data||[]).map(x=>({so:x.document_number,customer:x.customer,date:x.created_at,status:x.audit_status,errors:x.error_count,deliveryDate:x.delivery_date||"",deliveryTime:x.delivery_time||"",padKey:x.pad_key||"",hasDeliveryCharge:!!x.has_delivery_charge,deliveryCovered:false,documentType:x.document_type}));
+  const local=JSON.parse(localStorage.getItem("soAuditHistory")||"[]");
+  const merged=[...remote,...local.filter(x=>!remote.some(y=>normalize(y.so)===normalize(x.so)&&(y.documentType||"so")===(x.documentType||"so")))];
+  localStorage.setItem("soAuditHistory",JSON.stringify(merged.slice(0,700)));renderHistory();
+  $("authMessage").textContent="Shared history loaded: "+remote.length+" record(s).";
+}
+function duplicateAuditRecord(d){
+  const type=$("documentType").value==="quote"?"quote":"so",number=normalize(d.so);
+  if(!number)return null;
+  return (JSON.parse(localStorage.getItem("soAuditHistory")||"[]")).find(x=>(x.documentType||"so")===type&&normalize(x.so)===number)||null;
+}
+async function saveSharedAudit(d,errorCount){
+  if(!supabase||!cloudUser)return;
+  const type=$("documentType").value==="quote"?"quote":"so";
+  const deliveryItems=d.items.filter(x=>/DELIVERY\\s+CHARGE|AFTER\\s+HOURS\\s+DELIVERY|END\\s+USER\\s+DELIVERY|RUSH\\s+DELIVERY/i.test(x.desc)||["1004-0002-00","1004-0005-00","1004-0011-00"].includes(x.pn));
+  const payload={document_type:type,document_number:String(d.so||"").trim(),customer:d.customer||"",salesperson:d.salesPerson||"",sold_to:d.soldTo||"",ship_to:d.shipTo||"",sold_to_well:d.soldToWell||"",ship_to_well:d.shipToWell||"",pad_key:deliveryPadKey(d.shipToWell||d.soldToWell)||"",delivery_date:type==="so"?(d.date||null):null,delivery_time:type==="so"?(d.time||null):null,has_delivery_charge:deliveryItems.length>0,delivery_charge_items:deliveryItems,line_items:d.items,subtotal:d.subtotal,tax:d.tax,total:d.total,audit_status:errorCount?"NOT APPROVED":"APPROVED",error_count:errorCount,audited_by:cloudUser.id};
+  if(!payload.document_number)return;
+  const {error}=await supabase.from("audit_records").insert(payload);
+  if(error){$("authMessage").textContent=error.code==="23505"?"Duplicate document number: already exists in shared history.":"Shared upload failed: "+error.message;return;}
+  $("authMessage").textContent="Audit uploaded to shared history.";await loadSharedHistory();
+}
+
 function resetAuditSummary(message="Document changed. Analyze it and run the audit to see the current result."){
   $("resultBanner").className="result neutral";
   $("resultBanner").textContent=message;
