@@ -1113,7 +1113,7 @@ function findPriorPadDelivery(d){
       entry.deliveryCovered!==true &&
       (entryPad===pad || entry.padKey===pad) &&
       entry.deliveryDate===d.date &&
-      entry.deliveryTime===d.time &&
+      String(entry.deliveryTime||"").slice(0,5)===String(d.time||"").slice(0,5) &&
       customerKey(entry.customer)===customer &&
       normalize(entry.so)!==currentSO;
   };
