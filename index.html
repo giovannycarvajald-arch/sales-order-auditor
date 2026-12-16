@@ -22,6 +22,11 @@
 
   <main class="container">
     <section id="configurationStatus" class="config-status incomplete" aria-live="polite"></section>
+    <section class="card auth-card" id="authCard">
+      <div class="section-title"><div><h2>Shared Audit History — Sign In</h2><p>Sign in with your authorized company account to access the shared order history.</p></div><span id="authState" class="small">Not signed in</span></div>
+      <div class="auth-fields"><label>Email<input id="authEmail" type="email" autocomplete="username" placeholder="name@company.com"></label><label>Password<input id="authPassword" type="password" autocomplete="current-password" placeholder="Password"></label><button id="signInBtn" class="primary">Sign In</button><button id="signOutBtn" class="secondary" hidden>Sign Out</button></div>
+      <div id="authMessage" class="status" aria-live="polite">Sign in to enable shared history and duplicate detection. Local auditing remains available.</div>
+    </section>
     <section class="card hero">
       <h2>1. Upload Document</h2>
       <div class="document-type-switch"><label for="documentType">SELECT AUDIT TYPE</label><select id="documentType"><option value="so">Sales Order Audit</option><option value="quote">Quote Audit</option></select></div>
@@ -143,7 +148,7 @@
   </main>
 
   <footer>
-    V3.45 · Configuration Status · Procedure REV021 · No backend · No API key · Procedure, Price List and audit data stored locally.
+    V3.46 · Shared audit history · Supabase authentication · Local Price List and Procedure files.
   </footer>
 
   <script src="app.js?v=3.45" type="module"></script>
