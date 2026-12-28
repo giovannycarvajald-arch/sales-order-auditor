@@ -1236,6 +1236,9 @@ function runAudit(){
   // Notes may explicitly confirm that the customer picked up the order at OSI.
   // In that case, a missing outbound Delivery Charge is valid.
   const pickedUpFromOSI=/\b(?:PICKED\s+UP\s+FROM\s+OSI|CPU|CUSTOMER\s+PICK\s*UP|CUSTOMER\s+PICKUP)\b/.test(notesNormalized);
+  // DART SERVICE (PN 1004-0016-00) is a standalone service charge.
+  // When it is the only line item, no separate Delivery Charge is required.
+  const dartServiceOnly=d.items.length>0 && d.items.every(x=>normalize(x.pn)==="1004-0016-00");
   const deliveryItemAmount=deliveryItems.reduce((sum,x)=>sum+(Number(x.amount)||Number(x.price||0)*Number(x.qty||1)),0);
   const deliveryPriceMatch=
     deliveryText.includes("AFTER HOURS") ? RULES.afterHoursDelivery :
@@ -1247,7 +1250,10 @@ function runAudit(){
   let deliveryKind="";
 
   // Rush Delivery overrides the standard delivery schedule and tariff, regardless of order time/day.
-  if(rushDeliveryItems.length){
+  if(dartServiceOnly && deliveryItems.length===0){
+    delOK=true;
+    deliveryDetail="Only DART SERVICE (PN 1004-0016-00) is billed. A separate Delivery Charge is not required.";
+  }else if(rushDeliveryItems.length){
     delOK=true;
     deliveryDetail="RUSH DELIVERY found: "+rushDeliveryItems.map(x=>x.pn+" "+x.desc+" ("+money(x.price)+" x "+x.qty+")").join(" | ")+". Rush Delivery is a special expedited service, valid at any time, and replaces the standard End User / After Hours Delivery Charge.";
   }else if(pickedUpFromOSI && deliveryItems.length===0){
