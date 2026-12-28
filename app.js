@@ -1195,12 +1195,21 @@ function runAudit(){
   const duplicateContent=findDuplicateOrderContent(d);
   if(duplicateContent)addResult(r,"Duplicate Order Content",false,"ERROR: This Sales Order has the same details and line items as previously audited SO "+duplicateContent.so+". Only the SO number is different. Verify whether this order was submitted twice.");
   const sold=customerKey(d.soldTo), ship=customerKey(d.shipTo);
-  // Sold To vs Ship To: ignore common legal suffixes and punctuation for this comparison only.
-  const companyComparisonKey=s=>normalize(s)
-    .replace(/[.,&]/g," ")
-    .replace(/\b(?:LLC|L L C|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LTD|LIMITED|LP|LLP|PLC)\b/g," ")
-    .replace(/\s+/g," ").trim();
-  const companyOK=!sold||!ship||sold===ship||companyComparisonKey(d.soldTo)===companyComparisonKey(d.shipTo);
+  // Sold To vs Ship To: normalize legal suffixes and explicitly supported company aliases.
+  // Keep alias matching exact after normalization to avoid approving unrelated companies
+  // based on a broad substring or partial-name match.
+  const companyComparisonKey=s=>{
+    const key=normalize(s)
+      .replace(/[.,&]/g," ")
+      .replace(/\b(?:LLC|L L C|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LTD|LIMITED|LP|LLP|PLC)\b/g," ")
+      .replace(/\s+/g," ").trim();
+    const aliases=[
+      {canonical:"VTX",names:["VTX","VTX OPERATING"]}
+    ];
+    const match=aliases.find(group=>group.names.includes(key));
+    return match?match.canonical:key;
+  };
+  const companyOK=!sold||!ship||companyComparisonKey(d.soldTo)===companyComparisonKey(d.shipTo);
   const wellsOK=!d.soldToWell||!d.shipToWell||normalize(d.soldToWell)===normalize(d.shipToWell);
   const companyDetail=!companyOK
     ? "ERROR: Sold To ("+d.soldTo+") and Ship To ("+d.shipTo+") are different companies. Confirm with the salesperson before approval."
