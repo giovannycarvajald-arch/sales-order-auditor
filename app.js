@@ -1204,7 +1204,10 @@ function runAudit(){
       .replace(/\b(?:LLC|L L C|INC|INCORPORATED|CORP|CORPORATION|CO|COMPANY|LTD|LIMITED|LP|LLP|PLC)\b/g," ")
       .replace(/\s+/g," ").trim();
     const aliases=[
-      {canonical:"VTX",names:["VTX","VTX OPERATING"]}
+      {canonical:"VTX",names:["VTX","VTX OPERATING"]},
+      // Approved Sold To / Ship To exception: Maverick Natural Resources
+      // may use Diversified Oil and Gas as the Ship To entity.
+      {canonical:"MAVERICK NATURAL RESOURCES",names:["MAVERICK NATURAL RESOURCES","DIVERSIFIED OIL AND GAS"]}
     ];
     const match=aliases.find(group=>group.names.includes(key));
     return match?match.canonical:key;
