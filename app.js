@@ -674,7 +674,9 @@ function parseSO(text){
     // First occurrence after the PN is the item's Qty / Unit Price / Amount.
     // This intentionally does not require it to be at the end of the segment,
     // because "Ship Dates" follows every item in the Odessa PDF.
-    const priceMatch=segment.match(/(?:^|\s)(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2})\s*\/EA(?:\s+(\d+(?:\.\d+)?)(?:%)?)?\s+([\d,]+\.\d{2})(?:\s|$)/);
+    // Unit prices may contain 3+ decimal places (e.g. credit-card fee $45.948/EA),
+    // while the extended line amount is normally displayed to 2 decimals.
+    const priceMatch=segment.match(/(?:^|\s)(\d+(?:\.\d+)?)\s+([\d,]+\.\d{2,4})\s*\/EA(?:\s+(\d+(?:\.\d+)?)(?:%)?)?\s+([\d,]+\.\d{2})(?:\s|$)/);
     // Some SOs leave Unit Price blank and show only Amount $0.00 for a reinstalled tool.
     const zeroAmountMatch=!priceMatch ? segment.match(/(?:^|\s)(\d+(?:\.\d+)?)\s+0\.00(?:\s|$)/) : null;
     if(!priceMatch && !zeroAmountMatch) return;
