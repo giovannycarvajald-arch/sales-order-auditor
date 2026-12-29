@@ -1224,6 +1224,68 @@ function runAudit(){
       : (!wellsOK ? "ERROR: Well differs between Sold To and Ship To." : "Same company / well matches or is not specified."));
   addResult(r,"Contact phone",!!d.phone,"Phone found.");
 
+  // Chemical formulation audit: compare CD#### suffixes in item descriptions
+  // against the chemical type explicitly stated in Sales Order Notes.
+  const cdFormulations={
+    "1000":{label:"100% SCALE",types:["SCALE"]},
+    "1232":{label:"75% CORROSION / 25% PARAFFIN",types:["CORROSION","PARAFFIN"]},
+    "5500":{label:"100% FOAMER",types:["FOAM"]},
+    "1252":{label:"50% SCALE / 50% CORROSION",types:["SCALE","CORROSION"]},
+    "1326":{label:"33% SCALE / 33% CORROSION / 33% PARAFFIN",types:["SCALE","CORROSION","PARAFFIN"]},
+    "1327":{label:"50% SCALE / 25% CORROSION / 25% PARAFFIN",types:["SCALE","CORROSION","PARAFFIN"]},
+    "1702":{label:"75% SCALE / 25% CORROSION",types:["SCALE","CORROSION"]},
+    "2003":{label:"100% CORROSION",types:["CORROSION"]},
+    "2025":{label:"75% CORROSION / 12.5% SCALE / 12.5% PARAFFIN",types:["CORROSION","SCALE","PARAFFIN"]},
+    "2028":{label:"50% CORROSION / 25% SCALE / 25% PARAFFIN",types:["CORROSION","SCALE","PARAFFIN"]},
+    "2029":{label:"75% CORROSION / 25% SCALE",types:["CORROSION","SCALE"]},
+    "2131":{label:"50% SCALE / 50% PARAFFIN",types:["SCALE","PARAFFIN"]},
+    "3030":{label:"50% CORROSION / 50% PARAFFIN",types:["CORROSION","PARAFFIN"]},
+    "3000":{label:"100% PARAFFIN",types:["PARAFFIN"]},
+    "8019":{label:"75% SCALE / 25% ACID SURFACTANT",types:["SCALE","SURFACTANT"]},
+    "3020":{label:"75% PARAFFIN / 25% CORROSION",types:["PARAFFIN","CORROSION"]},
+    "3125":{label:"50% PARAFFIN / 25% CORROSION / 25% SCALE",types:["PARAFFIN","CORROSION","SCALE"]},
+    "8003":{label:"100% ACID SURFACTANT",types:["SURFACTANT"]},
+    "7003":{label:"100% SUPER SCAVENGER",types:["SCAVENGER"]},
+    "4045":{label:"60% THPS / 20% SCALE / 20% CORROSION",types:["THPS","SCALE","CORROSION"]},
+    "4000":{label:"100% THPS",types:["THPS"]},
+    "1100":{label:"SCALE INHIBITOR",types:["SCALE"]}
+  };
+  const noteChemicalTypes=[];
+  const chemicalNotePatterns=[
+    ["CORROSION",/\\b(?:CORROSION|CORROSION INHIBITOR|CORROSION CONTROL)\\b/],
+    ["PARAFFIN",/\\b(?:PARAFFIN|WAX|WAX INHIBITOR)\\b/],
+    ["SCALE",/\\b(?:SCALE|SCALE INHIBITOR|SCALE CONTROL)\\b/],
+    ["FOAM",/\\b(?:FOAM|FOAMER|FOAMING)\\b/],
+    ["SURFACTANT",/\\b(?:SURFACTANT|ACID SURFACTANT)\\b/],
+    ["SCAVENGER",/\\b(?:SCAVENGER|H2S SCAVENGER|SUPER SCAVENGER)\\b/],
+    ["THPS",/\\bTHPS\\b/]
+  ];
+  chemicalNotePatterns.forEach(([type,pattern])=>{if(pattern.test(notesNormalized))noteChemicalTypes.push(type);});
+  const cdItems=d.items.map(item=>{
+    const match=normalize(item.desc||"").match(/\\bCD\\s*(\\d{4})\\b/);
+    return match?{item,code:match[1],formulation:cdFormulations[match[1]]}:null;
+  }).filter(Boolean);
+  if(cdItems.length){
+    const unknownCodes=cdItems.filter(x=>!x.formulation);
+    const mismatches=cdItems.filter(x=>x.formulation&&noteChemicalTypes.some(type=>!x.formulation.types.includes(type)));
+    if(!noteChemicalTypes.length){
+      addResult(r,"Chemical designation vs Notes",true,
+        "REVIEW: CD formulation code(s) found ("+cdItems.map(x=>"CD"+x.code).join(", ")+"), but Notes do not specify a recognizable chemical type. Confirm the intended chemistry.","warning");
+    }else if(unknownCodes.length){
+      addResult(r,"Chemical designation vs Notes",true,
+        "REVIEW: chemical formulation not found in the approved CD table for "+unknownCodes.map(x=>"CD"+x.code).join(", ")+". Verify the code and intended chemistry.","warning");
+    }else if(mismatches.length){
+      addResult(r,"Chemical designation vs Notes",false,
+        "ERROR: Notes indicate "+noteChemicalTypes.join(", ")+", but the following item formulation(s) do not contain that chemistry: "+
+        mismatches.map(x=>"PN "+x.item.pn+" (CD"+x.code+" = "+x.formulation.label+")").join("; ")+
+        ". Confirm the correct chemical formulation or update the Sales Order Notes.");
+    }else{
+      addResult(r,"Chemical designation vs Notes",true,
+        "Chemical type(s) in Notes ("+noteChemicalTypes.join(", ")+") match the CD formulation(s): "+
+        cdItems.map(x=>"PN "+x.item.pn+" (CD"+x.code+" = "+x.formulation.label+")").join("; ")+".");
+    }
+  }
+
   const de=deliveryExpected(d);
   const deliveryText=normalize(d.deliveryText);
   const deliveryItems=d.items.filter(x=>/DELIVERY\s+CHARGE|AFTER\s+HOURS\s+DELIVERY|END\s+USER\s+DELIVERY/i.test(x.desc)||x.pn==="1004-0002-00");
