@@ -1252,17 +1252,17 @@ function runAudit(){
   };
   const noteChemicalTypes=[];
   const chemicalNotePatterns=[
-    ["CORROSION",/\\b(?:CORROSION|CORROSION INHIBITOR|CORROSION CONTROL)\\b/],
-    ["PARAFFIN",/\\b(?:PARAFFIN|WAX|WAX INHIBITOR)\\b/],
-    ["SCALE",/\\b(?:SCALE|SCALE INHIBITOR|SCALE CONTROL)\\b/],
-    ["FOAM",/\\b(?:FOAM|FOAMER|FOAMING)\\b/],
-    ["SURFACTANT",/\\b(?:SURFACTANT|ACID SURFACTANT)\\b/],
-    ["SCAVENGER",/\\b(?:SCAVENGER|H2S SCAVENGER|SUPER SCAVENGER)\\b/],
-    ["THPS",/\\bTHPS\\b/]
+    ["CORROSION",/\b(?:CORROSION|CORROSION INHIBITOR|CORROSION CONTROL)\b/],
+    ["PARAFFIN",/\b(?:PARAFFIN|WAX|WAX INHIBITOR)\b/],
+    ["SCALE",/\b(?:SCALE|SCALE INHIBITOR|SCALE CONTROL)\b/],
+    ["FOAM",/\b(?:FOAM|FOAMER|FOAMING)\b/],
+    ["SURFACTANT",/\b(?:SURFACTANT|ACID SURFACTANT)\b/],
+    ["SCAVENGER",/\b(?:SCAVENGER|H2S SCAVENGER|SUPER SCAVENGER)\b/],
+    ["THPS",/\bTHPS\b/]
   ];
   chemicalNotePatterns.forEach(([type,pattern])=>{if(pattern.test(notesNormalized))noteChemicalTypes.push(type);});
   const cdItems=d.items.map(item=>{
-    const match=normalize(item.desc||"").match(/\\bCD\\s*(\\d{4})\\b/);
+    const match=normalize(item.desc||"").match(/\bCD\s*(\d{4})\b/);
     return match?{item,code:match[1],formulation:cdFormulations[match[1]]}:null;
   }).filter(Boolean);
   if(cdItems.length){
