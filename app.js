@@ -1067,7 +1067,7 @@ function parseQuote(text){
 async function analyzePDF(){
   resetAuditSummary("Document analyzed. Review the extracted data, then run the audit.");
   $("status").textContent="Reading PDF…"; $("status").className="status";
-  try{ const text=await extractPDFText(state.pdfFile); if($("documentType")?.value==="quote") parseQuote(text); else parseSO(text); }
+  try{ const text=await extractPDFText(state.pdfFile); state.rawPdfText=text; if($("documentType")?.value==="quote") parseQuote(text); else parseSO(text); }
   catch(err){ $("status").textContent="Error reading PDF: "+err.message; $("status").className="status bad"; }
 }
 
@@ -1262,7 +1262,18 @@ function runAudit(){
   ];
   chemicalNotePatterns.forEach(([type,pattern])=>{if(pattern.test(notesNormalized))noteChemicalTypes.push(type);});
   const cdItems=d.items.map(item=>{
-    const match=normalize(item.desc||"").match(/\bCD\s*(\d{4})\b/);
+    // Prefer the extracted item description; if PDF column/line reconstruction
+    // omitted the suffix, recover CD#### from the original PDF text for this PN.
+    let match=normalize(item.desc||"").match(/\bCD\s*(\d{4})\b/);
+    if(!match && state.rawPdfText){
+      const raw=String(state.rawPdfText);
+      const pnIndex=raw.indexOf(item.pn);
+      if(pnIndex>=0){
+        const nextPN=raw.slice(pnIndex+item.pn.length).search(/\b\d{2,4}-\d{4}-\d{2}(?:-\d{2})?\b/);
+        const segment=raw.slice(pnIndex+item.pn.length,nextPN>=0?pnIndex+item.pn.length+nextPN:pnIndex+item.pn.length+350);
+        match=normalize(segment).match(/\bCD\s*(\d{4})\b/);
+      }
+    }
     return match?{item,code:match[1],formulation:cdFormulations[match[1]]}:null;
   }).filter(Boolean);
   if(cdItems.length){
