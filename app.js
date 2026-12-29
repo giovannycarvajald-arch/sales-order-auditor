@@ -1564,15 +1564,25 @@ function runAudit(){
         : "REV021: ESP Vortex Desander for Permian Resources validated at the special price of $3,333.00 per unit.");
   }
 
-  const cardFee=d.items.find(x=>x.pn==="1002-0002-00");
+  const cardFee=d.items.find(x=>normalize(x.pn).replace(/[^A-Z0-9]/g,"")==="1002000200");
   if(/CREDIT CARD|CREDIT CARD PAYMENT|PAYMENT AT THE OFFICE/.test(notesNormalized)||cardFee){
-    const feeActual=cardFee?cardFee.price*cardFee.qty:0;
-    const baseValue=Math.max(0,d.subtotal-feeActual);
+    // Use the order value excluding the processing-fee line itself and excluding tax.
+    // Subtotal includes the fee; total includes both fee and tax.
+    const feeActual=cardFee
+      ? (Number(cardFee.amount)>0 ? Number(cardFee.amount) : Number(cardFee.price||0)*Number(cardFee.qty||1))
+      : 0;
+    const orderSubtotal=Number(d.subtotal)||Math.max(0,Number(d.total||0)-Number(d.tax||0));
+    const baseValue=Math.max(0,orderSubtotal-feeActual);
     const feeExpected=Math.round(baseValue*0.0375*100)/100;
-    const feeOK=!!cardFee&&Math.abs(feeActual-feeExpected)<=0.02;
+    // Allow a small rounding/calculation variance of 0.10 percentage points.
+    const feeTolerance=Math.max(0.02,baseValue*0.001);
+    const effectiveRate=baseValue>0?(feeActual/baseValue)*100:0;
+    const feeOK=!!cardFee&&Math.abs(feeActual-feeExpected)<=feeTolerance;
     addResult(r,"Credit card processing fee",feeOK,
-      feeOK?`REV021: 3.75% fee correctly applied (${money(feeActual)}).`:
-      `REV021: part number 1002-0002-00 is required for 3.75% of the sales value. Expected: ${money(feeExpected)}; found: ${cardFee?money(feeActual):"not found"}. Also verify that TAX is applied to the fee when the customer is taxable.`);
+      feeOK
+        ? `REV021: credit card processing fee validated at ${effectiveRate.toFixed(3)}% of the order value excluding the fee and tax (${money(baseValue)}). Fee charged: ${money(feeActual)}; expected 3.75%: ${money(feeExpected)}.`
+        : `REV021: part number 1002-0002-00 is required for 3.75% of the order value excluding the fee and tax. Base: ${money(baseValue)}; expected: ${money(feeExpected)}; found: ${cardFee?money(feeActual):"not found"}.`+
+          " Also verify that TAX is applied to the fee when the customer is taxable.");
   }
 
   if(procedureReady && !procedureHas(d.customer,state.procedureRules.taxable) &&
